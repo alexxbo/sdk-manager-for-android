@@ -32,7 +32,7 @@ struct ContentView: View {
     @EnvironmentObject var m: AppModel
     @ObservedObject var menu: M3MenuState
 
-    private var modal: Bool { m.operation != nil || menu.presented != nil || m.updateDialog }
+    private var modal: Bool { m.operation != nil || m.deviceForm != nil || menu.presented != nil || m.updateDialog }
 
     var body: some View {
         GeometryReader { geo in
@@ -58,6 +58,7 @@ struct ContentView: View {
                     M3MenuOverlay(state: menu, presented: p, rootSize: geo.size)
                 }
                 if m.updateDialog { UpdateDialog() }
+                if m.operation == nil, m.deviceForm != nil { DeviceFormDialog() }
                 if let op = m.operation {
                     OperationDialog(op: op)
                 }

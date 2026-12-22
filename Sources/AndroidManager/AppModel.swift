@@ -61,6 +61,7 @@ final class AppModel: ObservableObject {
     @Published var installKind: InstallKind = .dmg
     @Published var availableUpdate: Release?
     @Published var updateDialog = false
+    @Published var deviceForm: DeviceForm?
     let menu = M3MenuState()
     /// AM_DEFAULTS_SUITE points a screenshot run at a scratch defaults domain: a scratch HOME does not redirect UserDefaults.
     private let defaults = ProcessInfo.processInfo.environment["AM_DEFAULTS_SUITE"].flatMap { UserDefaults(suiteName: $0) } ?? .standard

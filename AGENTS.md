@@ -57,7 +57,17 @@ Build and test: `swift build`, `swift test --skip JourneyTests`.
 - Never call `android sdk update` without a package: it updates everything.
 - Running AVDs are detected from the process table, not from `multiinstance.lock` (it stays after exit).
 
-## Recipe: create a device (the app does not create devices)
+## Create and copy devices
+
+The Devices tab runs `android emulator create <profile>`. The CLI names the device after the profile, refuses a taken
+name and cannot choose the system image (it picks and downloads one, such as android-36.1 `google_apis_playstore` for
+`small_phone` and android-35 `google_apis_playstore_tablet` for `medium_tablet`). So the app runs it with `HOME` set to a
+throwaway folder, then moves the device into the real AVD home under the typed name: the folder, the `.ini` (`path`,
+`path.rel`), `AvdId` and `avd.ini.displayname` in `config.ini`. Copy clones the folder without `hardware-qemu.ini` and the
+lock files, and needs the source stopped. The `new-device`, `profile:<id>`, `device-name:<text>`, `copy-device:<name>`,
+`submit-device` and `cancel-device` AM_SHOTS steps drive the forms.
+
+## Recipe: create a device with a system image you choose
 
 Tested with Android CLI 1.1, JDK 17 and `cmdline-tools/latest`:
 

@@ -87,5 +87,53 @@ extension AppModel {
         })
     }
 
+    func newDevice() {
+        guard !busy, !cliMissing else { return }
+        deviceForm = DeviceForm(kind: .create, loadingProfiles: true, name: "")
+        let env = self.env
+        Task {
+            do {
+                let list = try await DeviceActions(env: env).profiles()
+                guard deviceForm?.kind == .create else { return }
+                deviceForm?.profiles = list
+                deviceForm?.loadingProfiles = false
+                chooseProfile(list.contains("medium_phone") ? "medium_phone" : list[0])
+            } catch {
+                deviceForm?.loadingProfiles = false
+                deviceForm?.profilesError = "Could not load the device profiles: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    func chooseProfile(_ p: String) {
+        deviceForm?.profile = p
+        if deviceForm?.nameEdited == false { deviceForm?.name = DeviceNaming.profileLabel(p) }
+    }
+
+    func copyDevice(_ a: AVD) {
+        guard !busy, !cliMissing else { return }
+        deviceForm = DeviceForm(kind: .copy(a), name: "\(a.displayName) copy")
+    }
+
+    func submitDeviceForm() {
+        guard let f = deviceForm, f.valid else { return }
+        deviceForm = nil
+        let env = self.env
+        let name = f.trimmedName
+        switch f.kind {
+        case .create:
+            startNow(Operation(title: "Create \(name)", verb: "Create device", items: [], note: nil, danger: false, option: nil) { log, _ in
+                do { _ = try await DeviceActions(env: env).create(profile: f.profile, displayName: name, onLine: log) }
+                catch is CancellationError { throw OperationFailure("Cancelled. No device was created.") }
+                return "Created \(name)."
+            })
+        case .copy(let a):
+            startNow(Operation(title: "Copy \(a.displayName)", verb: "Copy device", items: [], note: nil, danger: false, option: nil) { log, _ in
+                _ = try await DeviceActions(env: env).copy(a, displayName: name, onLine: log)
+                return "Copied \(a.displayName) to \(name)."
+            })
+        }
+    }
+
     func showInFinder(_ a: AVD) { NSWorkspace.shared.activateFileViewerSelecting([a.directory]) }
 }

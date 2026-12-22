@@ -1,0 +1,101 @@
+import AndroidManagerCore
+import SwiftUI
+
+enum DeviceFormKind: Equatable {
+    case create
+    case copy(AVD)
+}
+
+/// The form of a new device or a copy. Submitting it starts the operation directly: this form is the confirmation.
+struct DeviceForm {
+    var kind: DeviceFormKind
+    var profiles: [String] = []
+    var loadingProfiles = false
+    var profilesError: String?
+    var profile = ""
+    var name: String
+    /// Until the person types, the name follows the chosen profile.
+    var nameEdited = false
+
+    var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var valid: Bool {
+        guard !DeviceNaming.identifier(for: trimmedName).isEmpty else { return false }
+        if case .create = kind { return !profile.isEmpty }
+        return true
+    }
+}
+
+struct DeviceFormDialog: View {
+    @EnvironmentObject var m: AppModel
+    @FocusState private var nameFocused: Bool
+
+    /// SwiftUI can evaluate the body once more after the form is cleared and before the dialog leaves the screen.
+    private var form: DeviceForm { m.deviceForm ?? DeviceForm(kind: .create, name: "") }
+    private var creating: Bool { form.kind == .create }
+
+    var body: some View {
+        M3Dialog(symbol: creating ? .add : .contentCopy, title: creating ? "New device" : "Copy \(copySource?.displayName ?? "device")", width: 560) {
+            VStack(alignment: .leading, spacing: 12) {
+                if creating { profilePicker }
+                M3OutlinedField(label: "Name") {
+                    TextField("Device name", text: nameBinding).textFieldStyle(.plain).focused($nameFocused)
+                }
+                Text(note).font(M3Type.bodyMedium).foregroundStyle(M3.onSurfaceVariant).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Spacer()
+                    Button("Cancel") { m.deviceForm = nil }.keyboardShortcut(.cancelAction).buttonStyle(M3ButtonStyle(kind: .text)).focusEffectDisabled()
+                    Button(creating ? "Create" : "Copy") { m.submitDeviceForm() }
+                        .keyboardShortcut(.defaultAction).buttonStyle(M3ButtonStyle(kind: .filled)).focusEffectDisabled()
+                        .disabled(!form.valid)
+                }
+            }
+        }
+        .onAppear { nameFocused = true }
+    }
+
+    private var copySource: AVD? { if case .copy(let a) = form.kind { return a }; return nil }
+
+    private var nameBinding: Binding<String> {
+        Binding(get: { form.name }, set: { m.deviceForm?.name = $0; m.deviceForm?.nameEdited = true })
+    }
+
+    private var note: String {
+        if let a = copySource {
+            return "Copies the whole device folder, about \(DiskSize.format(a.sizeBytes)), including its apps and data. The copy starts with a cold boot, and the original is not changed."
+        }
+        return "The Android CLI picks the system image for the profile and downloads it, and the emulator package, when they are not installed yet. A download can be a few GB."
+    }
+
+    private var profilePicker: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Profile").font(M3Type.labelMedium).foregroundStyle(M3.onSurfaceVariant)
+            if form.loadingProfiles {
+                HStack(spacing: 8) { M3CircularProgress(size: 16); Text("Loading profiles…").font(M3Type.bodyMedium).foregroundStyle(M3.onSurfaceVariant) }
+            } else if let e = form.profilesError {
+                Text(e).font(M3Type.bodyMedium).foregroundStyle(M3.error)
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                    ForEach(form.profiles, id: \.self) { p in
+                        let on = p == form.profile
+                        Button { m.chooseProfile(p) } label: {
+                            HStack(spacing: 8) {
+                                M3Icon(p.contains("tablet") || p.contains("desktop") ? .tablet : .phone, size: 18)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(DeviceNaming.profileLabel(p)).font(M3Type.labelLarge)
+                                    Text(p).font(M3Type.mono(10)).foregroundStyle(on ? M3.onPrimaryContainer : M3.onSurfaceVariant)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .foregroundStyle(on ? M3.onPrimaryContainer : M3.onSurface)
+                            .padding(.horizontal, 12).frame(height: 44)
+                            .background(RoundedRectangle(cornerRadius: M3Radius.m).fill(on ? M3.primaryContainer : M3.surfaceContainerHigh))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).focusEffectDisabled()
+                        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    }
+                }
+            }
+        }
+    }
+}

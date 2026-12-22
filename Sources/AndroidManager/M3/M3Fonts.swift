@@ -97,7 +97,7 @@ enum M3Symbol: UInt32 {
     case download = 0xE171, deleteSweep = 0xE16C, delete = 0xE872, science = 0xEA4B, verified = 0xE031
     case inventory = 0xE1A1, terminal = 0xEB8E, cleaning = 0xF0FF, edit = 0xE150, play = 0xE037, stop = 0xE047
     case schedule = 0xE192, checkCircle = 0xE86C, chevronRight = 0xE409, upgrade = 0xF0FB, tune = 0xE429, devices = 0xE1B1
-    case filterList = 0xE152, launch = 0xE895, doneAll = 0xE877
+    case filterList = 0xE152, launch = 0xE895, doneAll = 0xE877, add = 0xE145, contentCopy = 0xE14D
 
     var character: String { String(UnicodeScalar(rawValue).map(Character.init) ?? "?") }
 }

@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **New device** on the Devices tab: pick a profile from the Android CLI, name the device and create it. The CLI picks
+  and downloads the system image when it is not installed.
+- **Copy…** in a device's More menu clones a stopped device under a new name.
+
 ## [1.0.0] - 2026-12-19
 
 ### Added
