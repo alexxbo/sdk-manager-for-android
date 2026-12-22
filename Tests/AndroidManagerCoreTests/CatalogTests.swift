@@ -58,6 +58,16 @@ final class CatalogTests: XCTestCase {
         XCTAssertTrue(detailed.contains { $0.path.hasPrefix("system-images/") })
     }
 
+    /// Bug: groups with the same API number followed the dictionary's per-launch order, so "Android API 37.2" and
+    /// "Android API 37.2-ext25" swapped places between launches. The base platform comes first, then its extensions in
+    /// numeric order.
+    func testPlatformGroupsWithTheSameApiNumberKeepOneOrder() throws {
+        let titles = Catalog.groups(try catalog(), tab: .platforms, filter: Catalog.Filter()).map(\.title)
+        XCTAssertEqual(titles.filter { $0.hasPrefix("Android API 37.2") }, ["Android API 37.2", "Android API 37.2-ext25"])
+        XCTAssertEqual(titles.filter { $0.hasPrefix("Android API 34") },
+                       ["Android API 34", "Android API 34-ext8", "Android API 34-ext10", "Android API 34-ext11", "Android API 34-ext12"])
+    }
+
     func testToolsTabWithoutDetailsListsOnlyTheNewestUninstalledBuildTools() throws {
         let g = Catalog.groups(try catalog(), tab: .tools, filter: Catalog.Filter()).first { $0.title == "Android SDK Build-Tools" }!
         XCTAssertEqual(g.entries.filter { !$0.isInstalled }.count, 1)

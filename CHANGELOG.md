@@ -12,6 +12,11 @@ All notable changes to this project are documented here. The format follows
   and downloads the system image when it is not installed.
 - **Copy…** in a device's More menu clones a stopped device under a new name.
 
+### Fixed
+
+- SDK Platforms groups with the same API number, such as Android API 37.2 and 37.2-ext25, keep the same order on every
+  launch: the base platform first, then its extensions in numeric order.
+
 ## [1.0.0] - 2026-12-19
 
 ### Added
