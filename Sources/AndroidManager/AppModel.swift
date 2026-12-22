@@ -43,6 +43,7 @@ final class AppModel: ObservableObject {
     @Published var availableDate: Date?
     @Published var avds: [AVD] = []
     @Published var scan: ScanResult?
+    @Published var cleanup: [CleanupItem] = []
     @Published var loadingSDK = false
     @Published var loadingList = false
     @Published var scanning = false
@@ -98,6 +99,7 @@ final class AppModel: ObservableObject {
         let (pk, running) = await (Task.detached { SDKScanner.installed(sdk: env.sdk) }.value, RunningDetector.current())
         installed = pk
         avds = await Task.detached { AVDScanner.list(env: env, running: running) }.value
+        cleanup = await Task.detached { Cleanup.scan(home: env.home) }.value
         loadingSDK = false
         let act = DeviceActions(env: env)
         for i in avds.indices where !avds[i].running {
@@ -200,6 +202,24 @@ final class AppModel: ObservableObject {
             PlannedChange(kind: .remove, entry: CatalogEntry(path: p.path, version: p.version, title: p.displayName, channel: .stable, installed: p))
         }
         reviewChanges(changes)
+    }
+
+    /// Android caches and Gradle versions are plain folders, so they go to the Trash and can be put back from there.
+    func trashCleanup(_ items: [CleanupItem]) {
+        guard !items.isEmpty, !busy else { return }
+        let home = env.home
+        let hasGradle = items.contains { $0.kind == .gradle }
+        let total = items.reduce(0) { $0 + $1.sizeBytes }
+        begin(Operation(
+            title: "Move to Trash", verb: "Move to Trash",
+            items: items.map { OperationItem(name: $0.name, detail: $0.detail, size: $0.sizeBytes) },
+            note: "Nothing is deleted for good: open the Trash and choose Put Back to restore a folder." + (hasGradle
+                ? " A Gradle version is listed only when no build file under the projects folder names it. A project outside that folder downloads it again on its next build." : ""),
+            danger: true, option: nil
+        ) { _, _ in
+            try Cleanup.moveToTrash(items, home: home, trash: Cleanup.trasher(home: home))
+            return "Moved \(items.count) item(s) to the Trash, \(DiskSize.format(total)) to free once the Trash is emptied."
+        })
     }
 
     func installEmulator() {

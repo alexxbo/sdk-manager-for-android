@@ -29,8 +29,8 @@
   with platforms and system images grouped by API level.
 - **Devices.** Create a device from a profile the Android CLI offers and name it, copy a device, start, cold boot or
   stop an emulator, wipe its data, delete its Quick Boot snapshot, delete it or show it in Finder.
-- **Disk cleanup.** See how much space packages and devices take, and
-  [find the packages none of your projects use](#find-what-you-can-remove) so you can remove them.
+- **Disk cleanup.** See how much space packages, devices, `~/.android` caches and Gradle versions take, and
+  [find what none of your devices or projects use](#find-what-you-can-remove) so you can remove it.
 - **Native.** A small SwiftUI app in Material Design 3 that follows the macOS light or dark appearance.
 - **No downloader of its own.** It drives Google's Android CLI, the same `android` command you can run yourself.
 
@@ -58,6 +58,13 @@ Gradle files in your projects folder: `compileSdk`, `buildToolsVersion` and `ndk
 catalogs and properties files. Each platform, build-tools version and NDK that no project names is marked
 **not found in projects**, and packages the SDK has retired are marked **obsolete**. Select the ones you do not need,
 press **Remove selected packages…**, and the app lists what it will remove and asks before it changes anything.
+
+The same tab marks system images that no device uses (**no device uses it**), lists the `~/.android/cache` and
+`~/.android/build-cache` folders, and lists each Gradle version from `~/.gradle` (its wrapper download, version cache and
+daemon logs) with its size. A Gradle version can be selected once **Check projects** has read the
+`gradle-wrapper.properties` files and none of them names it. **Move selected to Trash…** lists the folders and moves them
+to the Trash after you confirm, so Put Back restores them. The shared dependency cache `~/.gradle/caches/modules-2`
+is never listed.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/disk-dark.png">

@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format follows
 - **New device** on the Devices tab: pick a profile from the Android CLI, name the device and create it. The CLI picks
   and downloads the system image when it is not installed.
 - **Copy…** in a device's More menu clones a stopped device under a new name.
+- The Disk tab marks system images that no device uses, lists the `~/.android` caches and each Gradle version with its
+  size, and moves caches and Gradle versions that no project names to the Trash after a confirmation. **Check projects**
+  now also reads `gradle-wrapper.properties`.
 
 ## [1.0.0] - 2026-12-19
 
