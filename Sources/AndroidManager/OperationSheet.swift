@@ -26,6 +26,8 @@ struct OperationDialog: View {
             case "Start": return .play
             case "Stop": return .stop
             case "Delete snapshot": return .deleteSweep
+            case "Create device": return .add
+            case "Copy device": return .contentCopy
             case "Update and restart": return .upgrade
             default: return .download
             }

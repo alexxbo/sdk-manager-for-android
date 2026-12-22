@@ -11,7 +11,7 @@ struct DevicesView: View {
                     M3Button(title: "Install emulator…", kind: .tonal, compact: true) { m.installEmulator() }.disabled(m.busy || m.cliMissing)
                 }
             }
-            Text("Devices in \(m.env.avdHome.path). The app does not create devices; an agent does, with the recipe in AGENTS.md.")
+            Text("Devices in \(m.env.avdHome.path).")
                 .font(M3Type.bodyMedium).foregroundStyle(M3.onSurfaceVariant)
             HStack(spacing: 12) {
                 Text("Device").frame(maxWidth: .infinity, alignment: .leading)
@@ -29,6 +29,7 @@ struct DevicesView: View {
                     .font(M3Type.bodyMedium).foregroundStyle(M3.onSurfaceVariant)
                 Spacer()
                 M3Button(title: "Refresh", icon: .refresh, kind: .outlined) { Task { await m.reload() } }.disabled(m.busy)
+                M3Button(title: "New device", icon: .add, kind: .filled) { m.newDevice() }.disabled(m.busy || m.cliMissing)
             }
         }
     }
@@ -90,13 +91,14 @@ struct DeviceRow: View {
         .m3Surface(avd.running ? M3.primaryContainer.opacity(0.45) : M3.surfaceContainer, radius: 20)
     }
 
-    /// Cold boot, Delete snapshot, Always cold boot, Wipe data and Delete need a stopped device; Show in Finder never does.
+    /// Cold boot, Delete snapshot, Always cold boot, Copy, Wipe data and Delete need a stopped device; Show in Finder never does.
     private var menuItems: [M3MenuItem] {
         let stopped = !avd.running
         return [
             M3MenuItem(title: "Cold boot", symbol: .refresh, enabled: stopped) { m.startDevice(avd, cold: true) },
             M3MenuItem(title: "Delete snapshot…", symbol: .deleteSweep, enabled: stopped) { m.deleteSnapshot(avd) },
             M3MenuItem(title: "Always cold boot", checked: avd.alwaysColdBoot, enabled: stopped) { m.setAlwaysColdBoot(avd, !avd.alwaysColdBoot) },
+            M3MenuItem(title: "Copy…", symbol: .contentCopy, enabled: stopped) { m.copyDevice(avd) },
             M3MenuItem(title: "Wipe data…", symbol: .cleaning, enabled: stopped, destructive: true, dividerAbove: true) { m.wipe(avd) },
             M3MenuItem(title: "Delete…", symbol: .delete, enabled: stopped, destructive: true) { m.delete(avd) },
             M3MenuItem(title: "Show in Finder", symbol: .folderOpen, dividerAbove: true) { m.showInFinder(avd) },

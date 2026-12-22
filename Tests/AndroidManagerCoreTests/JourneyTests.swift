@@ -151,4 +151,30 @@ final class JourneyTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: env.avdHome.appendingPathComponent(name + ".ini").path))
         XCTAssertNotNil(AVDScanner.list(env: env, running: []).first { $0.name == "medium_phone" }, "other AVDs stay")
     }
+
+    /// The CLI names a device after its profile and refuses a taken name; the app must still make two devices
+    /// from one profile under the names typed, leaving nothing behind in the real AVD home but those two.
+    func testCreateTwoDevicesFromOneProfileUnderTypedNames() async throws {
+        let env = try scratch()
+        let act = DeviceActions(env: env)
+        let profiles = try await act.profiles()
+        XCTAssertTrue(profiles.contains("small_phone"))
+        let before = Set(AVDScanner.list(env: env, running: [], withSizes: false).map(\.name))
+        let first = try await act.create(profile: "small_phone", displayName: "Journey One")
+        let second = try await act.create(profile: "small_phone", displayName: "Journey Two")
+        let after = AVDScanner.list(env: env, running: [], withSizes: false)
+        XCTAssertEqual(Set(after.map(\.name)).subtracting(before), ["Journey_One", "Journey_Two"])
+        XCTAssertEqual([first, second], ["Journey_One", "Journey_Two"])
+        let one = try XCTUnwrap(after.first { $0.name == first })
+        XCTAssertEqual(one.displayName, "Journey One")
+        XCTAssertEqual(one.deviceProfile, "small_phone")
+        XCTAssertTrue(one.imageInstalled)
+        let listed = await Runner.run(env.androidBinary, env.androidArgs(["emulator", "list"]), environment: env.childEnvironment)
+        XCTAssertTrue(listed.output.contains("Journey_One") && listed.output.contains("Journey_Two"), "the CLI sees both: \(listed.output)")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: env.supportDir.path).filter { $0.hasPrefix("staging-") }, [])
+        let copy = try await act.copy(one, displayName: "Journey Copy")
+        XCTAssertEqual(AVDScanner.list(env: env, running: [], withSizes: false).first { $0.name == copy }?.displayName, "Journey Copy")
+        for n in [first, second, copy] { try await act.delete(avd(env, n)) }
+        XCTAssertEqual(Set(AVDScanner.list(env: env, running: [], withSizes: false).map(\.name)), before)
+    }
 }

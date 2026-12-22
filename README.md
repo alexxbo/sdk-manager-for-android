@@ -27,8 +27,8 @@
 
 - **SDK Platforms and SDK Tools.** Install, update and remove packages from the Stable, Beta or Canary channel,
   with platforms and system images grouped by API level.
-- **Devices.** Start, cold boot or stop an emulator, wipe its data, delete its Quick Boot snapshot, delete it or show
-  it in Finder.
+- **Devices.** Create a device from a profile the Android CLI offers and name it, copy a device, start, cold boot or
+  stop an emulator, wipe its data, delete its Quick Boot snapshot, delete it or show it in Finder.
 - **Disk cleanup.** See how much space packages and devices take, and
   [find the packages none of your projects use](#find-what-you-can-remove) so you can remove them.
 - **Native.** A small SwiftUI app in Material Design 3 that follows the macOS light or dark appearance.
