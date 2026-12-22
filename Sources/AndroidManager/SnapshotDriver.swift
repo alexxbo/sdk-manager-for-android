@@ -38,6 +38,10 @@ enum SnapshotDriver {
             case "start": if let a = avd(arg) { m.startDevice(a, cold: false) }
             case "coldboot": if let a = avd(arg) { m.startDevice(a, cold: true) }
             case "stop": if let a = avd(arg) { m.stopDevice(a) }
+            case "confirm-trash":
+                let rows = DiskReport.build(installed: m.installed, avds: m.avds, scan: m.scan, cleanup: m.cleanup)
+                let ids = Set(rows.filter { $0.kind == .cache || ($0.kind == .gradle && $0.notFoundInProjects == true) }.map(\.id))
+                m.trashCleanup(m.cleanup.filter { ids.contains(($0.kind == .gradle ? DiskRow.Kind.gradle : .cache).rawValue + ":" + $0.key) })
             case "close": m.closeOperation()
             case "new-device": m.newDevice(); while m.deviceForm?.loadingProfiles ?? false { try? await Task.sleep(nanoseconds: 300_000_000) }
             case "profile": if let arg { m.chooseProfile(arg) }

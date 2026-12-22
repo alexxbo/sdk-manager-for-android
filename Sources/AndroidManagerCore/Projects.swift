@@ -5,6 +5,8 @@ public struct ProjectUsage: Codable, Sendable, Equatable {
     public var compileSdks: Set<String> = []
     public var buildTools: Set<String> = []
     public var ndks: Set<String> = []
+    /// nil in a scan saved before wrapper files were read: no Gradle version can be called unused from it.
+    public var gradleVersions: Set<String>?
     public var filesScanned = 0
     public var projects: Int = 0
 
@@ -19,10 +21,11 @@ public struct ScanResult: Codable, Sendable, Equatable {
 
 public enum ProjectScanner {
     static let skipDirs: Set<String> = ["node_modules", "build", ".git", "Pods", ".gradle", ".idea", "intermediates", "DerivedData", ".build", "venv", ".venv", "vendor"]
-    static let buildFiles: Set<String> = ["build.gradle", "build.gradle.kts", "libs.versions.toml", "gradle.properties", "local.properties"]
+    static let buildFiles: Set<String> = ["build.gradle", "build.gradle.kts", "libs.versions.toml", "gradle.properties", "local.properties", "gradle-wrapper.properties"]
 
     private static let keyRe = try! NSRegularExpression(
         pattern: #"\b(compileSdkVersion|compileSdk|buildToolsVersion|ndkVersion)\b\s*[=(:]?\s*["']?(?:android-)?([A-Za-z0-9._\-]+)"#)
+    private static let wrapperRe = try! NSRegularExpression(pattern: #"gradle-([0-9][0-9A-Za-z.\-]*?)-(?:bin|all)\.zip"#)
     private static let releaseRe = try! NSRegularExpression(pattern: #"\brelease\(\s*(\d+)(?:\s*,\s*(\d+))?(?:\s*\)\s*\{[^}]*?\bminorApiLevel\s*=\s*(\d+))?"#)
 
     /// Reads one file's text. Version catalogs and properties files use the same key names as Gradle scripts.
@@ -38,6 +41,11 @@ public enum ProjectScanner {
             default: break
             }
         }
+        if text.contains("distributionUrl") {
+            for m in wrapperRe.matches(in: text, range: full) {
+                usage.gradleVersions = (usage.gradleVersions ?? []).union([ns.substring(with: m.range(at: 1))])
+            }
+        }
         for m in releaseRe.matches(in: text, range: full) {
             let major = ns.substring(with: m.range(at: 1))
             let minorRange = [2, 3].map { m.range(at: $0) }.first { $0.location != NSNotFound }
@@ -47,6 +55,7 @@ public enum ProjectScanner {
 
     public static func scan(root: URL, now: Date = Date()) -> ScanResult {
         var usage = ProjectUsage()
+        usage.gradleVersions = []
         let fm = FileManager.default
         var settingsDirs = Set<String>()
         if let e = fm.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
@@ -88,7 +97,11 @@ public struct ScanStore: Sendable {
 }
 
 public struct DiskRow: Identifiable, Sendable {
-    public enum Kind: String, Sendable { case package = "SDK package", device = "Device" }
+    public enum Kind: String, Sendable {
+        case package = "SDK package", device = "Device", cache = "Android cache", gradle = "Gradle"
+        /// Packages go through the CLI, caches and Gradle versions to the Trash; devices are managed in the Devices tab.
+        public var removable: Bool { self != .device }
+    }
     public var id: String { kind.rawValue + ":" + key }
     public let kind: Kind
     /// Package path or AVD name: display names repeat (system images of different API levels share one).
@@ -99,13 +112,21 @@ public struct DiskRow: Identifiable, Sendable {
     public let obsolete: Bool
     /// nil when no scan result exists, or the package kind is not tied to build files.
     public let notFoundInProjects: Bool?
+    /// Set only for system images: true when no device's config names the image.
+    public var unusedByDevices: Bool? = nil
 }
 
 public enum DiskReport {
-    public static func build(installed: [InstalledPackage], avds: [AVD], scan: ScanResult?) -> [DiskRow] {
+    public static func build(installed: [InstalledPackage], avds: [AVD], scan: ScanResult?, cleanup: [CleanupItem] = []) -> [DiskRow] {
+        let used = Set(avds.map { $0.imageSysdir.trimmingCharacters(in: CharacterSet(charactersIn: "/")) })
         var rows = installed.map { p in
             DiskRow(kind: .package, key: p.path, name: p.displayName.isEmpty ? p.path : p.displayName, detail: p.path + " · " + p.version,
-                    sizeBytes: p.sizeBytes, obsolete: p.obsolete, notFoundInProjects: scan.flatMap { unused(p, $0.usage) })
+                    sizeBytes: p.sizeBytes, obsolete: p.obsolete, notFoundInProjects: scan.flatMap { unused(p, $0.usage) },
+                    unusedByDevices: p.path.hasPrefix("system-images/") ? !used.contains(p.path) : nil)
+        }
+        rows += cleanup.map { c in
+            DiskRow(kind: c.kind == .gradle ? .gradle : .cache, key: c.key, name: c.name, detail: c.detail, sizeBytes: c.sizeBytes, obsolete: false,
+                    notFoundInProjects: c.kind == .gradle ? scan?.usage.gradleVersions.map { !$0.contains(c.key) } : nil)
         }
         rows += avds.map { DiskRow(kind: .device, key: $0.name, name: $0.displayName, detail: $0.imageLabel, sizeBytes: $0.sizeBytes, obsolete: false, notFoundInProjects: nil) }
         return rows.sorted { $0.sizeBytes > $1.sizeBytes }

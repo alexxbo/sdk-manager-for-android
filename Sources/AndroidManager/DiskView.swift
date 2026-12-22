@@ -5,17 +5,29 @@ struct DiskView: View {
     @EnvironmentObject var m: AppModel
     @State private var selected: Set<String> = []
 
-    private var rows: [DiskRow] { DiskReport.build(installed: m.installed, avds: m.avds, scan: m.scan) }
+    private var rows: [DiskRow] { DiskReport.build(installed: m.installed, avds: m.avds, scan: m.scan, cleanup: m.cleanup) }
     private var packageTotal: Int64 { m.installed.reduce(0) { $0 + $1.sizeBytes } }
     private var deviceTotal: Int64 { m.avds.reduce(0) { $0 + $1.sizeBytes } }
-    private var removable: Bool { selected.contains { $0.hasPrefix("SDK package:") } }
+    private var cleanupTotal: Int64 { m.cleanup.reduce(0) { $0 + $1.sizeBytes } }
+    private var removable: Bool { rows.contains { selected.contains($0.id) && $0.kind == .package } }
+    private var trashable: Bool { rows.contains { selected.contains($0.id) && $0.kind != .package && selectable($0) } }
+
+    /// Caches can always go; a Gradle version only once a project scan shows that no build file names it.
+    private func selectable(_ r: DiskRow) -> Bool {
+        switch r.kind {
+        case .package, .cache: return true
+        case .gradle: return r.notFoundInProjects == true
+        case .device: return false
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 tile("SDK packages", packageTotal, M3.primaryContainer, M3.onPrimaryContainer, seed: 0.4)
                 tile("Devices", deviceTotal, M3.tertiaryContainer, M3.onTertiaryContainer, seed: 1.7)
-                tile("Total", packageTotal + deviceTotal, M3.okContainer, M3.onOkContainer, seed: 2.9)
+                tile("Caches and Gradle", cleanupTotal, M3.secondaryContainer, M3.onSecondaryContainer, seed: 2.1)
+                tile("Total", packageTotal + deviceTotal + cleanupTotal, M3.okContainer, M3.onOkContainer, seed: 2.9)
             }
             usageBar
             projects
@@ -29,8 +41,15 @@ struct DiskView: View {
                 LazyVStack(spacing: 2) { ForEach(rows) { r in row(r) } }
             }
             HStack {
-                Text("Select SDK packages to remove them. Devices are managed in the Devices tab.").font(M3Type.bodyMedium).foregroundStyle(M3.onSurfaceVariant)
+                Text("Select SDK packages to remove them, or caches and Gradle versions to move them to the Trash. Devices are managed in the Devices tab.")
+                    .font(M3Type.bodyMedium).foregroundStyle(M3.onSurfaceVariant)
                 Spacer()
+                Button("Move selected to Trash…", role: .destructive) {
+                    let ids = Set(rows.filter { selected.contains($0.id) && selectable($0) && $0.kind != .package }.map(\.id))
+                    m.trashCleanup(m.cleanup.filter { ids.contains(($0.kind == .gradle ? DiskRow.Kind.gradle : .cache).rawValue + ":" + $0.key) })
+                }
+                .buttonStyle(M3ButtonStyle(kind: .tonal)).focusEffectDisabled()
+                .disabled(!trashable || m.busy)
                 Button("Remove selected packages…", role: .destructive) {
                     let ids = selected.filter { $0.hasPrefix("SDK package:") }
                     let pk = m.installed.filter { p in ids.contains("\(DiskRow.Kind.package.rawValue):" + p.path) }
@@ -48,6 +67,7 @@ struct DiskView: View {
             Text(label).font(M3Type.titleSmall).foregroundStyle(content)
             HStack(alignment: .lastTextBaseline, spacing: 6) {
                 Text(parts.first ?? "").font(M3Type.flex(64, weight: 900, width: 62)).foregroundStyle(content)
+                    .lineLimit(1).minimumScaleFactor(0.5)
                 Text(parts.count > 1 ? parts[1] : "").font(M3Type.titleMedium).foregroundStyle(content)
             }
         }
@@ -63,13 +83,14 @@ struct DiskView: View {
 
     private var usageBar: some View {
         GeometryReader { g in
-            let total = max(1, packageTotal + deviceTotal)
+            let total = max(1, packageTotal + deviceTotal + cleanupTotal)
             let minimum: CGFloat = 8, gap: CGFloat = 4
             // Each capsule keeps a minimum width and the rest is shared by size, so the bar never outgrows the tiles.
-            let spare = max(0, g.size.width - gap - 2 * minimum)
+            let spare = max(0, g.size.width - 2 * gap - 3 * minimum)
             HStack(spacing: gap) {
                 Capsule().fill(M3.primary).frame(width: minimum + spare * CGFloat(packageTotal) / CGFloat(total))
                 Capsule().fill(M3.tertiary).frame(width: minimum + spare * CGFloat(deviceTotal) / CGFloat(total))
+                Capsule().fill(M3.secondary).frame(width: minimum + spare * CGFloat(cleanupTotal) / CGFloat(total))
             }
         }
         .frame(height: 8).accessibilityHidden(true)
@@ -97,14 +118,16 @@ struct DiskView: View {
     }
 
     private func row(_ r: DiskRow) -> some View {
-        let isPackage = r.id.hasPrefix("SDK package:")
+        let isPackage = r.kind == .package
+        let isDevice = r.kind == .device
         let on = selected.contains(r.id)
         return HStack(spacing: 12) {
             Toggle(isOn: Binding(get: { on }, set: { v in if v { selected.insert(r.id) } else { selected.remove(r.id) } })) { Text(r.name) }
-                .toggleStyle(M3CheckboxStyle()).labelsHidden().disabled(!isPackage || m.busy)
+                .toggleStyle(M3CheckboxStyle()).labelsHidden().disabled(!selectable(r) || m.busy)
                 .accessibilityLabel(r.name)
-            M3ShapeBadge(shape: isPackage ? .flower : .clover, size: 40, container: isPackage ? M3.primaryContainer : M3.tertiaryContainer) {
-                M3Icon(isPackage ? .inventory : .phone, size: 20).foregroundStyle(isPackage ? M3.onPrimaryContainer : M3.onTertiaryContainer)
+            M3ShapeBadge(shape: isDevice ? .clover : .flower, size: 40, container: isPackage ? M3.primaryContainer : isDevice ? M3.tertiaryContainer : M3.secondaryContainer) {
+                M3Icon(isPackage ? .inventory : isDevice ? .phone : .cleaning, size: 20)
+                    .foregroundStyle(isPackage ? M3.onPrimaryContainer : isDevice ? M3.onTertiaryContainer : M3.onSecondaryContainer)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(r.name).font(M3Type.bodyLarge).foregroundStyle(M3.onSurface)
@@ -113,6 +136,7 @@ struct DiskView: View {
             Text(r.kind.rawValue).font(M3Type.bodyMedium).foregroundStyle(M3.onSurfaceVariant).frame(width: 100, alignment: .leading)
             HStack(spacing: 6) {
                 if r.obsolete { M3StatusChip(text: "obsolete", tone: .warn) }
+                if r.unusedByDevices == true { M3StatusChip(text: "no device uses it", tone: .warn) }
                 if r.notFoundInProjects == true { M3StatusChip(text: "not found in projects", tone: .error) }
             }.frame(width: 260, alignment: .leading)
             Text(DiskSize.format(r.sizeBytes)).font(M3Type.mono(13)).foregroundStyle(M3.onSurface).frame(width: 90, alignment: .trailing)
