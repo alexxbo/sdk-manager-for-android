@@ -105,4 +105,16 @@ final class CleanupTests: XCTestCase {
         XCTAssertThrowsError(try Cleanup.moveToTrash([item], home: env.home, trash: { _ in XCTFail("moved") }))
         XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
     }
+
+    /// A home reached through a symlink (the README's neutral screenshot path) lists real paths; the guard must still accept them.
+    func testMoveToTrashWorksWhenTheHomeIsReachedThroughASymlink() throws {
+        let env = try makeScratchEnv()
+        try make(env, ".gradle/wrapper/dists/gradle-7.6-all/h/g")
+        let link = FileManager.default.temporaryDirectory.appendingPathComponent("am-link-\(UUID().uuidString)")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: env.home)
+        let items = Cleanup.gradleVersions(home: link.path)
+        XCTAssertEqual(items.map(\.detail), ["~/.gradle/wrapper/dists/gradle-7.6-all"])
+        try Cleanup.moveToTrash(items, home: link.path, trash: Cleanup.trasher(home: link.path))
+        XCTAssertTrue(Cleanup.gradleVersions(home: env.home).isEmpty)
+    }
 }

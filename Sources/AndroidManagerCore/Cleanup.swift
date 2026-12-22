@@ -33,32 +33,32 @@ public enum Cleanup {
     /// The shared dependency cache (caches/modules-2) belongs to every version and is never listed.
     public static func gradleVersions(home: String) -> [CleanupItem] {
         let gradle = URL(fileURLWithPath: home).appendingPathComponent(".gradle")
-        var byVersion: [String: [URL]] = [:]
+        var byVersion: [String: [(label: String, url: URL)]] = [:]
         let distRe = try! NSRegularExpression(pattern: #"^gradle-([0-9][0-9A-Za-z.\-]*?)-(?:bin|all)$"#)
         for d in children(gradle.appendingPathComponent("wrapper/dists")) {
             let n = d.lastPathComponent
             if let m = distRe.firstMatch(in: n, range: NSRange(n.startIndex..., in: n)), let r = Range(m.range(at: 1), in: n) {
-                byVersion[String(n[r]), default: []].append(d)
+                byVersion[String(n[r]), default: []].append((("~/.gradle/wrapper/dists/" + n), d))
             }
         }
         let versionDir = try! NSRegularExpression(pattern: #"^[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.\-]+)?$"#)
         for sub in ["caches", "daemon"] {
             for d in children(gradle.appendingPathComponent(sub)) {
                 let n = d.lastPathComponent
-                if versionDir.firstMatch(in: n, range: NSRange(n.startIndex..., in: n)) != nil { byVersion[n, default: []].append(d) }
+                if versionDir.firstMatch(in: n, range: NSRange(n.startIndex..., in: n)) != nil { byVersion[n, default: []].append(("~/.gradle/\(sub)/" + n, d)) }
             }
         }
         return byVersion.map { v, urls in
-            CleanupItem(kind: .gradle, key: v, name: "Gradle " + v, detail: urls.map { $0.path.replacingOccurrences(of: home, with: "~") }.sorted().joined(separator: ", "),
-                        urls: urls.sorted { $0.path < $1.path }, sizeBytes: urls.reduce(0) { $0 + DiskSize.allocated($1) })
+            CleanupItem(kind: .gradle, key: v, name: "Gradle " + v, detail: urls.map(\.label).sorted().joined(separator: ", "),
+                        urls: urls.map(\.url).sorted { $0.path < $1.path }, sizeBytes: urls.reduce(0) { $0 + DiskSize.allocated($1.url) })
         }.sorted { $0.sizeBytes > $1.sizeBytes }
     }
 
     /// The gate for trashing: only folders below the home that the scan produced.
     public static func moveToTrash(_ items: [CleanupItem], home: String, trash: (URL) throws -> Void) throws {
-        let prefix = URL(fileURLWithPath: home).standardizedFileURL.path + "/"
+        let prefix = URL(fileURLWithPath: home).resolvingSymlinksInPath().path + "/"
         for u in items.flatMap(\.urls) {
-            guard u.standardizedFileURL.path.hasPrefix(prefix) else { throw CleanupError.outsideHome(u.path) }
+            guard u.resolvingSymlinksInPath().path.hasPrefix(prefix) else { throw CleanupError.outsideHome(u.path) }
             if FileManager.default.fileExists(atPath: u.path) { try trash(u) }
         }
     }
