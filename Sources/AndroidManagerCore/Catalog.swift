@@ -113,7 +113,16 @@ public enum Catalog {
         }
         let keyed = Dictionary(grouping: rows) { tab == .platforms ? apiLabel($0.path) : toolGroup($0.path) }
         let sorted = keyed.map { CatalogGroup(title: $0.key, entries: $0.value.sorted(by: order)) }
-        return tab == .platforms ? sorted.sorted { numericKey($0.title) > numericKey($1.title) } : sorted.sorted { $0.title < $1.title }
+        return tab == .platforms ? sorted.sorted(by: platformOrder) : sorted.sorted { $0.title < $1.title }
+    }
+
+    /// Newest API first. Groups that share an API number ("Android API 34", "34-ext8" … "34-ext12") are ordered by title,
+    /// or they would follow the dictionary's hash seed, which changes on every launch. The numeric comparison puts ext8
+    /// before ext10.
+    static func platformOrder(_ a: CatalogGroup, _ b: CatalogGroup) -> Bool {
+        let (ka, kb) = (numericKey(a.title), numericKey(b.title))
+        if ka != kb { return ka > kb }
+        return a.title.compare(b.title, options: .numeric) == .orderedAscending
     }
 
     /// Side-by-side packages (one directory per version) share a family; every other path is its own.
