@@ -17,6 +17,8 @@ struct Operation: Identifiable {
     let items: [OperationItem]
     let note: String?
     let danger: Bool
+    /// Licenses the run will accept, shown in full above the confirm button.
+    var licenses: [SDKLicense] = []
     /// Offered next to the confirm button, such as "Always cold boot" after a snapshot delete.
     let option: OperationOption?
     /// False for a run that must not be cut halfway, such as Homebrew replacing the app's own bundle.
@@ -57,6 +59,9 @@ final class AppModel: ObservableObject {
     @Published var log: [String] = []
     @Published var optionOn = false
     @Published var engineVersion = ""
+    @Published var outdatedCLI: OutdatedCLI?
+    private var cliInfo: CLIInfo?
+    private var publishedCLI: String?
     @Published var tab: MainTab = .platforms
     @Published var starCardVisible = false
     @Published var installKind: InstallKind = .dmg
@@ -110,28 +115,63 @@ final class AppModel: ObservableObject {
 
     func version() async {
         guard !cliMissing else { return }
-        let r = await Runner.run(env.androidBinary, ["--no-metrics", "-V"], environment: env.childEnvironment)
-        engineVersion = r.output.split(whereSeparator: \.isNewline).last.map(String.init) ?? "unknown"
+        let r = await Runner.run(env.androidBinary, env.androidArgs(["info"]), environment: env.childEnvironment)
+        cliInfo = CLIInfo.parse(r.output)
+        engineVersion = cliInfo?.version ?? "unknown"
+        outdatedCLI = cliInfo.flatMap { CLIStatus.outdated($0, published: publishedCLI) }
+    }
+
+    /// Any failure is silent: offline, the launcher's version is still compared.
+    func checkLatestCLI() async {
+        guard let info = cliInfo else { return }
+        // AM_CLI_METADATA_URL is a test hook; a file URL works.
+        let url = ProcessInfo.processInfo.environment["AM_CLI_METADATA_URL"] ?? CLIStatus.metadataURL
+        guard let u = URL(string: url), let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: u, timeoutInterval: 15)) else { return }
+        publishedCLI = CLIStatus.publishedVersion(metadata: String(decoding: data, as: UTF8.self))
+        outdatedCLI = CLIStatus.outdated(info, published: publishedCLI)
+    }
+
+    func updateCLI() {
+        guard let old = outdatedCLI, !busy else { return }
+        let env = self.env
+        begin(Operation(
+            title: "Update the Android CLI", verb: "Update", items: [],
+            note: "Runs android update, which downloads version \(old.latest) from Google and replaces the copy of \(old.current) in ~/.android/bin. Android Studio's own tools and your SDK are not changed.",
+            danger: false, option: nil,
+            afterSuccess: { [weak self] in Task { await self?.version() } }
+        ) { log, _ in
+            let r = await Runner.run(env.androidBinary, env.androidArgs(["update"]), environment: env.childEnvironment, onLine: log)
+            if r.cancelled { throw OperationFailure("Cancelled.") }
+            let now = CLIInfo.parse(await Runner.run(env.androidBinary, env.androidArgs(["info"]), environment: env.childEnvironment).output)
+            guard r.exitCode == 0, let now, VersionOrder.compare(now.version, old.current) == .orderedDescending else {
+                throw OperationFailure("The Android CLI is still at \(now?.version ?? old.current). See the output below.")
+            }
+            return "The Android CLI is now \(now.version)."
+        })
     }
 
     func fetchAvailable() {
         guard !busy, !cliMissing else { return }
+        // Set before the task starts, so a second press finds the app busy.
+        loadingList = true
+        Task { await loadList() }
+    }
+
+    private func loadList() async {
         loadingList = true
         statusMessage = nil
         let env = self.env
-        Task {
-            let r = await Runner.run(env.androidBinary, env.androidArgs(["sdk", "list", "--all", "--all-versions"]), environment: env.childEnvironment)
-            let parsed = SDKListParser.parse(r.output)
-            if r.exitCode == 0, !parsed.available.isEmpty {
-                try? FileManager.default.createDirectory(at: env.supportDir, withIntermediateDirectories: true)
-                try? r.output.write(to: listCache, atomically: true, encoding: .utf8)
-                available = parsed.available
-                availableDate = Date()
-            } else {
-                statusMessage = "Could not load the package list: " + (r.output.split(whereSeparator: \.isNewline).last.map(String.init) ?? "no output")
-            }
-            loadingList = false
+        let r = await Runner.run(env.androidBinary, env.androidArgs(["sdk", "list", "--all", "--all-versions"]), environment: env.childEnvironment)
+        let parsed = SDKListParser.parse(r.output)
+        if r.exitCode == 0, !parsed.available.isEmpty {
+            try? FileManager.default.createDirectory(at: env.supportDir, withIntermediateDirectories: true)
+            try? r.output.write(to: listCache, atomically: true, encoding: .utf8)
+            available = parsed.available
+            availableDate = Date()
+        } else {
+            statusMessage = "Could not load the package list: " + (r.output.split(whereSeparator: \.isNewline).last.map(String.init) ?? "no output")
         }
+        loadingList = false
     }
 
     func applySDKPath() {
@@ -176,15 +216,36 @@ final class AppModel: ObservableObject {
     func reviewChanges(_ changes: [PlannedChange]) {
         guard !changes.isEmpty, !busy, !cliMissing else { return }
         let env = self.env
+        let adding = changes.filter { $0.kind != .remove }
+        var index = adding.isEmpty ? nil : LicenseIndex.load(sdk: env.sdk)
+        // A newly chosen SDK folder has no index yet although the package list is cached: listing writes it.
+        if index == nil, !adding.isEmpty {
+            loadingList = true
+            Task {
+                await loadList()
+                index = LicenseIndex.load(sdk: env.sdk)
+                confirm(changes, index: index)
+            }
+        } else {
+            confirm(changes, index: index)
+        }
+    }
+
+    private func confirm(_ changes: [PlannedChange], index: LicenseIndex?) {
+        guard !busy else { return }
+        let env = self.env
+        let adding = changes.filter { $0.kind != .remove }
+        let licenses = index?.unaccepted(for: adding.map { ($0.entry.path, $0.kind == .update ? $0.entry.updateTo ?? $0.entry.version : $0.entry.version) }, sdk: env.sdk) ?? []
         let items = changes.map { c in
             OperationItem(name: c.entry.title.isEmpty ? c.entry.path : c.entry.title,
                           detail: "\(c.kind.rawValue.capitalized) · \(c.entry.path) · \(c.entry.version)", size: c.knownSize)
         }
         let removing = changes.contains { $0.kind == .remove }
-        let note = changes.contains { $0.kind != .remove }
-            ? "Download sizes are not part of the CLI's listing; the CLI shows each one while it downloads."
-            : nil
-        begin(Operation(title: "Confirm SDK changes", verb: "Apply", items: items, note: note, danger: removing, option: nil) { log, _ in
+        var note = adding.isEmpty ? nil : "Download sizes are not part of the CLI's listing; the CLI shows each one while it downloads."
+        if !adding.isEmpty, index == nil {
+            note = (note ?? "") + " The license texts could not be read; the Android CLI accepts a package's license when it installs it."
+        }
+        begin(Operation(title: "Confirm SDK changes", verb: licenses.isEmpty ? "Apply" : "Accept and apply", items: items, note: note, danger: removing, licenses: licenses, option: nil) { log, _ in
             let results = await ChangeRunner.run(changes, env: env, onLine: log)
             if let bad = results.first(where: { $0.1 != .done }) {
                 switch bad.1 {
@@ -228,6 +289,15 @@ final class AppModel: ObservableObject {
             return
         }
         reviewChanges([PlannedChange(kind: .install, entry: e)])
+    }
+
+    var missingFromSDK: MissingPackages {
+        guard !loadingSDK, let scan else { return MissingPackages() }
+        return MissingPackages.find(scan.usage, installed: installed, catalog: catalog)
+    }
+
+    func installMissing() {
+        reviewChanges(missingFromSDK.entries.map { PlannedChange(kind: .install, entry: $0) })
     }
 
     // MARK: Operation flow

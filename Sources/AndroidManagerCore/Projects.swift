@@ -147,3 +147,34 @@ public enum DiskReport {
         }
     }
 }
+
+/// What the build files name and the SDK does not hold.
+public struct MissingPackages: Sendable, Equatable {
+    /// The repository's rows to install.
+    public var entries: [CatalogEntry] = []
+    /// Named, but in no row of the package list: an unknown version, or no list loaded yet.
+    public var unlisted: [String] = []
+    public init() {}
+    public var isEmpty: Bool { entries.isEmpty && unlisted.isEmpty }
+    public var names: [String] { entries.map(\.path) + unlisted }
+
+    public static func find(_ usage: ProjectUsage, installed: [InstalledPackage], catalog: [CatalogEntry]) -> MissingPackages {
+        /// Each element is the paths that satisfy one name: platform 37 ships as android-37.0, 36 as android-36.
+        let platforms = usage.compileSdks.map { api -> [String] in
+            let other = api.hasSuffix(".0") ? String(api.dropLast(2)) : api.contains(".") ? nil : api + ".0"
+            return [api, other].compactMap { $0.map { "platforms/android-" + $0 } }
+        }
+        let wanted = platforms + usage.buildTools.map { ["build-tools/" + $0] } + usage.ndks.map { ["ndk/" + $0] }
+        let have = Set(installed.map(\.path))
+        var out = MissingPackages()
+        for paths in wanted.sorted(by: { $0[0].compare($1[0], options: .numeric) == .orderedAscending }) where have.isDisjoint(with: paths) {
+            let best = catalog.filter { paths.contains($0.path) }.min {
+                $0.channel != $1.channel ? $0.channel < $1.channel : VersionOrder.compare($0.version, $1.version) == .orderedDescending
+            }
+            // "37" and "37.0" in two projects are one package.
+            if let best { if !out.entries.contains(best) { out.entries.append(best) } }
+            else { out.unlisted.append(paths[0]) }
+        }
+        return out
+    }
+}

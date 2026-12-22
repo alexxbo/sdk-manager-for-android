@@ -31,6 +31,7 @@ struct DiskView: View {
             }
             usageBar
             projects
+            missing
             HStack(spacing: 12) {
                 Text("Name").frame(maxWidth: .infinity, alignment: .leading)
                 Text("Kind").frame(width: 100, alignment: .leading)
@@ -115,6 +116,34 @@ struct DiskView: View {
             M3Button(title: m.env.projectsRoot == nil ? "Check projects…" : "Check projects", icon: .search, kind: .tonal, compact: true) { m.checkProjects() }.disabled(m.busy)
         }
         .padding(.horizontal, 16).padding(.vertical, 12).m3Surface(M3.surfaceContainer, radius: M3Radius.l)
+    }
+
+    @ViewBuilder private var missing: some View {
+        let gap = m.missingFromSDK
+        if !gap.isEmpty {
+            let count = gap.names.count
+            HStack(spacing: 12) {
+                M3Icon(.download, size: 28).foregroundStyle(M3.onSurfaceVariant)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Your projects name \(count) package\(count == 1 ? "" : "s") this SDK does not have")
+                        .font(M3Type.titleSmall).foregroundStyle(M3.onSurface)
+                    Text(gap.names.joined(separator: ", ")).font(M3Type.mono(11)).foregroundStyle(M3.onSurfaceVariant)
+                        .lineLimit(2).textSelection(.enabled).help(gap.names.joined(separator: "\n"))
+                    if !gap.unlisted.isEmpty {
+                        Text(m.available.isEmpty ? "Load the package list to install them."
+                                                 : "Not in the package list: " + gap.unlisted.joined(separator: ", "))
+                            .font(M3Type.bodySmall).foregroundStyle(M3.onSurfaceVariant).lineLimit(2)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                if m.available.isEmpty {
+                    M3Button(title: "Load package list", kind: .tonal, compact: true) { m.fetchAvailable() }.disabled(m.busy || m.cliMissing)
+                } else if !gap.entries.isEmpty {
+                    M3Button(title: "Install \(gap.entries.count == count ? "them" : "\(gap.entries.count) of them")…", kind: .filled, compact: true) { m.installMissing() }
+                        .disabled(m.busy || m.cliMissing)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12).m3Surface(M3.surfaceContainer, radius: M3Radius.l)
+        }
     }
 
     private func row(_ r: DiskRow) -> some View {

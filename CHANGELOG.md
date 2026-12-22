@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- Show a notice when the Android CLI that runs is out of date, including a copy in `~/.android/bin` that stays behind the
+  Homebrew install, with a button that runs `android update`.
+- Show the text of each SDK license you have not accepted before an install.
+- Offer to install the platforms, build-tools and NDKs that your projects name and the SDK lacks.
+
 ## [1.1.0] - 2026-12-22
 
 ### Added

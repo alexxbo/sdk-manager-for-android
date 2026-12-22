@@ -76,6 +76,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             header
             if m.cliMissing { cliBanner }
+            else if let old = m.outdatedCLI { outdatedBanner(old) }
             sdkLocation
             Group {
                 switch m.tab {
@@ -124,6 +125,15 @@ struct ContentView: View {
                     NSPasteboard.general.setString(AppModel.cliInstallCommand, forType: .string)
                 }
             }
+        }
+    }
+
+    private func outdatedBanner(_ old: OutdatedCLI) -> some View {
+        let message = old.shadowed.map {
+            "Android CLI \(old.current) runs, although \($0) is installed: the installed launcher starts the older copy in ~/.android/bin."
+        } ?? "Android CLI \(old.current) is out of date. Version \(old.latest) is available."
+        return M3Banner(message: message) {
+            M3Button(title: "Update CLI…", kind: .tonal, compact: true) { m.updateCLI() }.disabled(m.busy)
         }
     }
 
