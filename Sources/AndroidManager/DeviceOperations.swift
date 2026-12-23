@@ -91,7 +91,7 @@ extension AppModel {
 
     func newDevice() {
         guard !busy, !cliMissing else { return }
-        deviceForm = DeviceForm(kind: .create, loadingProfiles: true, name: "")
+        deviceForm = DeviceForm(kind: .create, loadingProfiles: true)
         let env = self.env
         Task {
             do {
@@ -109,12 +109,12 @@ extension AppModel {
 
     func chooseProfile(_ p: String) {
         deviceForm?.profile = p
-        if deviceForm?.nameEdited == false { deviceForm?.name = DeviceNaming.profileLabel(p) }
+        deviceForm?.name.follow(profile: p)
     }
 
     func copyDevice(_ a: AVD) {
         guard !busy, !cliMissing else { return }
-        deviceForm = DeviceForm(kind: .copy(a), name: "\(a.displayName) copy")
+        deviceForm = DeviceForm(kind: .copy(a), name: DeviceNameField("\(a.displayName) copy"))
     }
 
     func cancelDeviceForm() {

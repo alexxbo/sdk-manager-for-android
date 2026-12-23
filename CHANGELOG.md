@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
 - Show the text of each SDK license you have not accepted before an install.
 - **New device** checks what the Android CLI will download for the profile. If a license is not accepted yet, the app
   lists the packages with their sizes and shows the license before anything is downloaded.
+- **New device** fills in the name of the chosen profile and keeps it in step with the profile until you type a name.
+  The field opened empty, so **Create** stayed off until you typed one.
 - Offer to install the platforms, build-tools and NDKs that your projects name and the SDK lacks.
 - Check for a new app version at launch at most once an hour instead of once a day, so the **Update** item appears sooner
   after a release.

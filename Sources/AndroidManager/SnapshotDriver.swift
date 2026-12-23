@@ -47,7 +47,7 @@ enum SnapshotDriver {
             case "close": m.closeOperation()
             case "new-device": m.newDevice(); while m.deviceForm?.loadingProfiles ?? false { try? await Task.sleep(nanoseconds: 300_000_000) }
             case "profile": if let arg { m.chooseProfile(arg) }
-            case "device-name": if let arg { m.deviceForm?.name = arg; m.deviceForm?.nameEdited = true }
+            case "device-name": if let arg { m.deviceForm?.name.edit(arg) }
             case "copy-device": if let a = avd(arg) { m.copyDevice(a) }
             case "submit-device": m.submitDeviceForm()
             case "wait-device-check": while m.deviceForm?.checking ?? false { try? await Task.sleep(nanoseconds: 300_000_000) }
