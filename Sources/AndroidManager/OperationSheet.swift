@@ -79,7 +79,8 @@ struct OperationDialog: View {
         }
     }
 
-    /// A Return still held down from the form that opened this dialog repeats into it, and would accept a license unread.
+    /// A Return still held down from the step before repeats into the default button that replaces it: it would accept a
+    /// license unread, or close a result unread.
     private var pressedByKeyRepeat: Bool {
         // isARepeat raises an exception on an event that is not a key event.
         guard let e = NSApp.currentEvent, e.type == .keyDown else { return false }
@@ -101,7 +102,7 @@ struct OperationDialog: View {
             if !m.log.isEmpty { LogView() }
             HStack {
                 Spacer()
-                Button("Close") { m.closeOperation() }.keyboardShortcut(.defaultAction).buttonStyle(M3ButtonStyle(kind: .filled)).focusEffectDisabled()
+                Button("Close") { if !pressedByKeyRepeat { m.closeOperation() } }.keyboardShortcut(.defaultAction).buttonStyle(M3ButtonStyle(kind: .filled)).focusEffectDisabled()
                 Button("Dismiss") { m.closeOperation() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
         }
