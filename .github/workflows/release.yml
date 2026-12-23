@@ -34,7 +34,7 @@ jobs:
   # A separate job so "Re-run failed jobs" repeats only the cask bump: the release above already exists.
   cask:
     needs: release
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
