@@ -4,7 +4,9 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [1.2.0] - 2026-12-23
+
+### Added
 
 - List the phones adb sees on the Devices tab, with their connection state.
 - Mirror a phone, or a running emulator from its More menu, in Google's device hub window (needs Android CLI 1.1).
@@ -15,14 +17,20 @@ All notable changes to this project are documented here. The format follows
   packages already in the SDK, which the Android CLI accepts in the same run.
 - **New device** checks what the Android CLI will download for the profile. If a license is not accepted yet, the app
   lists the packages with their sizes and shows the license before anything is downloaded.
-- **New device** fills in the name of the chosen profile and keeps it in step with the profile until you type a name.
-  The field opened empty, so **Create** stayed off until you typed one.
 - Offer to install the platforms, build-tools and NDKs that your projects name and the SDK lacks.
-- Check for a new app version once an hour instead of once a day, at launch and while the app runs in the menu bar, so
-  the **Update** item appears sooner after a release and without a restart.
 - A menu bar icon lists your devices with Start, Cold boot, Start headless (needs Android CLI 1.1) and Stop, and marks
   SDK updates found in the last loaded package list. Closing the window now leaves the app running; quit it with ⌘Q or
   from the menu bar. The app has one window.
+
+### Changed
+
+- Check for a new app version once an hour instead of once a day, at launch and while the app runs in the menu bar, so
+  the **Update** item appears sooner after a release and without a restart.
+
+### Fixed
+
+- **New device** fills in the name of the chosen profile and keeps it in step with the profile until you type a name.
+  The field opened empty, so **Create** stayed off until you typed one.
 - A device keeps its name and system image on the Devices tab after the emulator rewrites its `config.ini` with spaces
   around `=`. It showed the folder name and "Image not installed" before.
 
