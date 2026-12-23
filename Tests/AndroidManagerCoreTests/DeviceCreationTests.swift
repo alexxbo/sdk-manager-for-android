@@ -16,6 +16,30 @@ final class DeviceCreationTests: XCTestCase {
         XCTAssertEqual(DeviceNaming.identifier(for: "Телефон"), "")
     }
 
+    /// Bug: the New device form opened with an empty name. On macOS 27 focusing the empty field wrote "" back before the
+    /// profiles loaded, and that counted as typing.
+    func testNameFollowsTheProfileAfterTheFieldWritesItsOwnTextBack() {
+        var name = DeviceNameField()
+        name.edit("")
+        name.follow(profile: "medium_phone")
+        XCTAssertEqual(name.text, "Medium phone")
+        name.edit("Medium phone")
+        name.follow(profile: "small_phone")
+        XCTAssertEqual(name.text, "Small phone")
+    }
+
+    /// Intent, from the same bug: the name follows the profile until the person types one.
+    func testATypedNameStaysUntilThePersonClearsIt() {
+        var name = DeviceNameField()
+        name.follow(profile: "medium_phone")
+        name.edit("Work phone")
+        name.follow(profile: "small_phone")
+        XCTAssertEqual(name.text, "Work phone")
+        name.edit("")
+        name.follow(profile: "medium_tablet")
+        XCTAssertEqual(name.text, "Medium tablet")
+    }
+
     func testUniqueSuffixIgnoresCaseBecauseTheVolumeDoes() {
         XCTAssertEqual(DeviceNaming.unique("Pixel", taken: ["pixel", "Pixel_2"]), "Pixel_3")
         XCTAssertEqual(DeviceNaming.unique("Pixel", taken: ["Other"]), "Pixel")

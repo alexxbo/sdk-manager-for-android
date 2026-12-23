@@ -14,13 +14,11 @@ struct DeviceForm {
     var loadingProfiles = false
     var profilesError: String?
     var profile = ""
-    var name: String
-    /// Until the person types, the name follows the chosen profile.
-    var nameEdited = false
+    var name = DeviceNameField()
     /// Create was pressed and the app is finding out what the CLI will download and under which licenses.
     var checking = false
 
-    var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var trimmedName: String { name.text.trimmingCharacters(in: .whitespacesAndNewlines) }
     var valid: Bool {
         guard !DeviceNaming.identifier(for: trimmedName).isEmpty else { return false }
         if case .create = kind { return !profile.isEmpty }
@@ -33,7 +31,7 @@ struct DeviceFormDialog: View {
     @FocusState private var nameFocused: Bool
 
     /// SwiftUI can evaluate the body once more after the form is cleared and before the dialog leaves the screen.
-    private var form: DeviceForm { m.deviceForm ?? DeviceForm(kind: .create, name: "") }
+    private var form: DeviceForm { m.deviceForm ?? DeviceForm(kind: .create) }
     private var creating: Bool { form.kind == .create }
 
     var body: some View {
@@ -60,12 +58,19 @@ struct DeviceFormDialog: View {
             }
         }
         .onAppear { nameFocused = true }
+        // Selected, so typing replaces the filled name instead of adding to it. TextField(selection:) needs macOS 15.
+        // Deferred, because the field shows the new text only after onChange, and that drops an earlier selection.
+        .onChange(of: form.name) {
+            DispatchQueue.main.async {
+                if nameFocused, !form.name.typed { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
+            }
+        }
     }
 
     private var copySource: AVD? { if case .copy(let a) = form.kind { return a }; return nil }
 
     private var nameBinding: Binding<String> {
-        Binding(get: { form.name }, set: { m.deviceForm?.name = $0; m.deviceForm?.nameEdited = true })
+        Binding(get: { form.name.text }, set: { m.deviceForm?.name.edit($0) })
     }
 
     private var note: String {

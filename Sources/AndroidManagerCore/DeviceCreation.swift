@@ -28,6 +28,26 @@ public enum DeviceNaming {
     }
 }
 
+/// The name in the device form: it follows the chosen profile until the person types one.
+public struct DeviceNameField: Sendable, Equatable {
+    public private(set) var text: String
+    public private(set) var typed = false
+
+    public init(_ text: String = "") { self.text = text }
+
+    public mutating func follow(profile: String) {
+        if !typed { text = DeviceNaming.profileLabel(profile) }
+    }
+
+    /// SwiftUI also writes a text field's unchanged text back when the field gets the focus, so only a different text
+    /// counts as typing. A cleared field holds no typed name and follows the profile again.
+    public mutating func edit(_ new: String) {
+        guard new != text else { return }
+        text = new
+        typed = !new.isEmpty
+    }
+}
+
 public enum ProfileList {
     /// `android emulator create --list-profiles` prints a licence banner on its first run in a home, then one id per line.
     public static func parse(_ output: String) -> [String] {
