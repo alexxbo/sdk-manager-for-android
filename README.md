@@ -29,8 +29,14 @@
   with platforms and system images grouped by API level.
 - **Devices.** Create a device from a profile the Android CLI offers and name it, copy a device, start, cold boot or
   stop an emulator, wipe its data, delete its Quick Boot snapshot, delete it or show it in Finder.
+- **Licenses before you install.** When a package needs an SDK license you have not accepted, the confirm dialog shows
+  its text first.
+- **Android CLI check.** The app tells you when the CLI that runs is out of date, and updates it on your click. This
+  happens after `brew upgrade` too: Homebrew's `android` starts the copy in `~/.android/bin`, which stays as it was.
 - **Disk cleanup.** See how much space packages, devices, `~/.android` caches and Gradle versions take, and
-  [find what none of your devices or projects use](#find-what-you-can-remove) so you can remove it.
+  [find what none of your devices or projects use](#find-what-you-can-remove) so you can remove it. After
+  **Check projects**, the Disk tab also offers to install the platforms, build-tools and NDKs your projects name and the
+  SDK lacks.
 - **Native.** A small SwiftUI app in Material Design 3 that follows the macOS light or dark appearance.
 - **No downloader of its own.** It drives Google's Android CLI, the same `android` command you can run yourself.
 
@@ -108,6 +114,8 @@ Or by hand:
 Each release has a `.sha256` file to check the download: `shasum -a 256 -c SDK-Manager-for-Android-<version>.dmg.sha256`.
 
 ### Updates
+
+At each launch the app also reads the newest Android CLI version number from `dl.google.com`.
 
 The version is at the bottom of the navigation rail. Once a day the app asks GitHub for the list of releases (one
 request to `api.github.com`, no sign-in; the request carries the app version, and GitHub sees your IP address, as for any

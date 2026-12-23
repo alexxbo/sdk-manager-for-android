@@ -53,6 +53,16 @@ Build and test: `swift build`, `swift test --skip JourneyTests`.
   `update-check.json` in the support folder holds the last check; delete it to ask again before 24 hours pass.
 - After `brew upgrade` the new bundle is quarantined again, and clearing it works on a bundle that was never launched
   quarantined; on one that was, macOS answered "Operation not permitted". `open` passes the caller's environment on.
+- Homebrew's `android` is a launcher that runs `~/.android/bin/android-cli` (downloaded only when missing), so
+  `brew upgrade` leaves that copy behind. `android info` prints both (`version`, `launcher_version`), and
+  `android update` replaces the copy. `AM_CLI_METADATA_URL=<url>` replaces Google's latest-version file. To reproduce
+  a stale copy, put an older `android-cli` in a scratch `HOME`'s `.android/bin`; CLI 1.0 is a JVM build and takes
+  the default SDK path from the real home, so always pass `--sdk`.
+- The CLI accepts licenses silently on install, so the confirm dialog is the only place a person sees them. The texts
+  and each package's license id come from the CLI's protocol-buffer index, `<sdk>/.sdk/objects/<refs/remote>`, which
+  `sdk list` writes. A license is accepted when `licenses/<id>` holds the SHA-1 of its text with wrapped lines joined
+  and runs of spaces collapsed. Device creation lets the CLI pick a system image, so it shows no license. The AM_SHOTS
+  steps `confirm-missing` and `confirm-cli-update` open the two new confirm dialogs.
 - `AM_ANDROID_BINARY=<path>` replaces the CLI lookup (to show the missing-CLI banner without touching the install).
 - Never call `android sdk update` without a package: it updates everything.
 - Running AVDs are detected from the process table, not from `multiinstance.lock` (it stays after exit).

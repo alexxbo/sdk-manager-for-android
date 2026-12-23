@@ -28,7 +28,7 @@ struct OperationDialog: View {
             case "Delete snapshot": return .deleteSweep
             case "Create device": return .add
             case "Copy device": return .contentCopy
-            case "Update and restart": return .upgrade
+            case "Update", "Update and restart": return .upgrade
             default: return .download
             }
         }
@@ -59,11 +59,15 @@ struct OperationDialog: View {
                             Rectangle().fill(M3.outlineVariant).frame(height: 1)
                         }
                     }
+                    // Room for an always-visible scroll bar, which would otherwise cover the sizes.
+                    .padding(.trailing, op.items.count > (op.licenses.isEmpty ? 5 : 3) ? 16 : 0)
                 }
-                .frame(height: min(260, CGFloat(op.items.count) * 52 + 4))
+                // Licenses take the room a long list would, so the buttons stay inside the smallest window.
+                .frame(height: min(op.licenses.isEmpty ? 260 : 160, CGFloat(op.items.count) * 52 + 4))
                 let known = op.items.compactMap(\.size).reduce(0, +)
                 if known > 0 { Text("Total: \(DiskSize.format(known))").font(M3Type.titleSmall).foregroundStyle(M3.onSurface) }
             }
+            if !op.licenses.isEmpty { LicenseList(licenses: op.licenses) }
             if let n = op.note { Text(n).font(M3Type.bodyMedium).foregroundStyle(M3.onSurfaceVariant).fixedSize(horizontal: false, vertical: true) }
             if let o = op.option { Toggle(o.label, isOn: $m.optionOn).toggleStyle(M3SwitchStyle()) }
             HStack(spacing: 8) {
@@ -93,6 +97,31 @@ struct OperationDialog: View {
                 Button("Close") { m.closeOperation() }.keyboardShortcut(.defaultAction).buttonStyle(M3ButtonStyle(kind: .filled)).focusEffectDisabled()
                 Button("Dismiss") { m.closeOperation() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
+        }
+    }
+}
+
+struct LicenseList: View {
+    let licenses: [SDKLicense]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(licenses.count == 1 ? "You have not accepted this license yet. Accept and apply accepts it."
+                                     : "You have not accepted these \(licenses.count) licenses yet. Accept and apply accepts them.")
+                .font(M3Type.titleSmall).foregroundStyle(M3.onSurface).fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(licenses) { l in
+                        Text(l.id).font(M3Type.mono(13)).foregroundStyle(M3.primary).accessibilityAddTraits(.isHeader)
+                        ForEach(Array(l.text.split(separator: "\n").enumerated()), id: \.offset) { _, p in
+                            Text(String(p)).font(M3Type.bodySmall).foregroundStyle(M3.onSurface)
+                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(height: 168)
+            .background(RoundedRectangle(cornerRadius: M3Radius.s).fill(M3.surfaceContainerLowest))
         }
     }
 }

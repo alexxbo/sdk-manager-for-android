@@ -32,6 +32,7 @@ struct AndroidManagerApp: App {
                     await model.version()
                     await model.reload()
                     // After reload: the check waits on the network (up to 15 s), the package and device lists must not.
+                    await model.checkLatestCLI()
                     await model.checkForUpdate()
                     if let dir = ProcessInfo.processInfo.environment["AM_SNAPSHOT_DIR"] { await SnapshotDriver.run(model: model, dir: dir) }
                 }
