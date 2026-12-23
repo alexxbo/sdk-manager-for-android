@@ -91,25 +91,62 @@ extension AppModel {
 
     func newDevice() {
         guard !busy, !cliMissing else { return }
-        deviceForm = DeviceForm(kind: .create, loadingProfiles: true)
+        deviceForm = DeviceForm(kind: .create, loadingDesktops: true)
+        if let first = DeviceModel.table.first { chooseDevice(first) }
+        // The images to download come from the package list; without one only the installed images could be offered.
+        if available.isEmpty {
+            deviceForm?.loadingImages = true
+            loadingList = true
+            Task {
+                await loadList()
+                deviceForm?.loadingImages = false
+            }
+        }
         let env = self.env
         Task {
             do {
-                let list = try await DeviceActions(env: env).profiles()
+                let desktops = try await DeviceActions(env: env).profiles().filter { $0.contains("desktop") }.map(DeviceModel.desktop)
                 guard deviceForm?.kind == .create else { return }
-                deviceForm?.profiles = list
-                deviceForm?.loadingProfiles = false
-                chooseProfile(list.contains("medium_phone") ? "medium_phone" : list[0])
+                deviceForm?.desktops = desktops
+                if deviceForm?.family == .desktop, deviceForm?.device == nil { chooseFamily(.desktop) }
+                if desktops.isEmpty { deviceForm?.desktopError = "This Android CLI offers no desktop profile." }
             } catch {
-                deviceForm?.loadingProfiles = false
-                deviceForm?.profilesError = "Could not load the device profiles: \(error.localizedDescription)"
+                deviceForm?.desktopError = "Could not load the desktop profiles: \(error.localizedDescription)"
             }
+            deviceForm?.loadingDesktops = false
         }
     }
 
-    func chooseProfile(_ p: String) {
-        deviceForm?.profile = p
-        deviceForm?.name.follow(profile: p)
+    func chooseDevice(_ d: DeviceModel) {
+        deviceForm?.family = d.family
+        deviceForm?.device = d
+        deviceForm?.name.follow(d.name)
+    }
+
+    /// A tab opens on its first device.
+    func chooseFamily(_ family: DeviceModel.Family) {
+        deviceForm?.family = family
+        deviceForm?.device = nil
+        if let first = deviceForm?.devices(in: family).first { chooseDevice(first) }
+    }
+
+    var systemImages: [SystemImage] {
+        guard let d = deviceForm?.device, d.family != .desktop else { return [] }
+        return SystemImage.options(for: d, installed: installed, available: available)
+    }
+
+    var deviceImage: SystemImage? {
+        let options = systemImages
+        return options.first { $0.path == deviceForm?.imageChoice } ?? options.first
+    }
+
+    var canSubmitDeviceForm: Bool {
+        guard let f = deviceForm, !DeviceNaming.identifier(for: f.trimmedName).isEmpty else { return false }
+        if case .copy = f.kind { return true }
+        guard let d = f.device else { return false }
+        if d.family == .desktop { return true }
+        guard !f.loadingImages, let image = deviceImage else { return false }
+        return DeviceActions.missingPackages(image: image, installed: installed, available: available) != nil
     }
 
     func copyDevice(_ a: AVD) {
@@ -124,11 +161,16 @@ extension AppModel {
     }
 
     func submitDeviceForm() {
-        guard let f = deviceForm, f.valid, !busy, !cliMissing else { return }
+        guard let f = deviceForm, canSubmitDeviceForm, !busy, !cliMissing else { return }
         switch f.kind {
         case .create:
+            guard let device = f.device else { return }
+            let image = deviceImage
             deviceForm?.checking = true
-            deviceCheck = Task { await checkThenCreate(profile: f.profile, name: f.trimmedName) }
+            deviceCheck = Task {
+                if device.family == .desktop { await checkThenCreate(profile: device.id, name: f.trimmedName) }
+                else if let image { await installThenCreate(device, image: image, name: f.trimmedName) }
+            }
         case .copy(let a):
             deviceForm = nil
             let env = self.env
@@ -159,6 +201,51 @@ extension AppModel {
             return "Created \(name)."
         }
         if known, licenses.isEmpty { startNow(op) } else { begin(op) }
+    }
+
+    /// The CLI accepts a license without asking when it installs, so what is missing is listed with its licenses first.
+    private func installThenCreate(_ device: DeviceModel, image: SystemImage, name: String) async {
+        let env = self.env
+        let present = await Task.detached { SDKScanner.installed(sdk: env.sdk, withSizes: false) }.value
+        var missing = DeviceActions.missingPackages(image: image, installed: present, available: available)
+        func licensesToShow() -> [SDKLicense]? {
+            guard let missing, !missing.isEmpty else { return [] }
+            return LicenseIndex.load(sdk: env.sdk)?.unaccepted(installing: missing, installed: present, sdk: env.sdk)
+        }
+        var licenses = licensesToShow()
+        // A newly chosen SDK folder has no license index, or an older one than the cached list: listing writes it.
+        if licenses == nil {
+            loadingList = true
+            await loadList()
+            missing = DeviceActions.missingPackages(image: image, installed: present, available: available)
+            licenses = licensesToShow()
+        }
+        guard !Task.isCancelled else { return }
+        guard let missing else {
+            deviceForm?.checking = false
+            return
+        }
+        deviceForm = nil
+        let changes = missing.map {
+            PlannedChange(kind: .install, entry: CatalogEntry(path: $0.path, version: $0.version, title: $0.description, channel: .stable, installed: nil))
+        }
+        let shown = licenses ?? []
+        let op = Operation(
+            title: "Create \(name)", verb: shown.isEmpty ? "Create device" : "Accept and create",
+            items: missing.map { OperationItem(name: $0.description, detail: "Download · \($0.path) · \($0.version)", size: nil) },
+            note: licenses == nil ? "The license texts could not be read; the Android CLI accepts a package's license when it installs it." : nil,
+            danger: false, licenses: shown, option: nil
+        ) { log, _ in
+            let results = await ChangeRunner.run(changes, env: env, onLine: log)
+            if let bad = results.first(where: { $0.1 != .done }) {
+                if case .failed(let m) = bad.1 { throw OperationFailure(m) }
+                throw OperationFailure("Cancelled. No device was created.")
+            }
+            if Task.isCancelled { throw OperationFailure("Cancelled. No device was created.") }
+            _ = try DeviceActions(env: env).create(device, image: image.path, displayName: name)
+            return "Created \(name)."
+        }
+        if licenses != nil, shown.isEmpty { startNow(op) } else { begin(op) }
     }
 
     func showInFinder(_ a: AVD) { NSWorkspace.shared.activateFileViewerSelecting([a.directory]) }

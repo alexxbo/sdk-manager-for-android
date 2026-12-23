@@ -21,23 +21,23 @@ final class DeviceCreationTests: XCTestCase {
     func testNameFollowsTheProfileAfterTheFieldWritesItsOwnTextBack() {
         var name = DeviceNameField()
         name.edit("")
-        name.follow(profile: "medium_phone")
-        XCTAssertEqual(name.text, "Medium phone")
-        name.edit("Medium phone")
-        name.follow(profile: "small_phone")
-        XCTAssertEqual(name.text, "Small phone")
+        name.follow("Medium Phone")
+        XCTAssertEqual(name.text, "Medium Phone")
+        name.edit("Medium Phone")
+        name.follow("Small Phone")
+        XCTAssertEqual(name.text, "Small Phone")
     }
 
-    /// Intent, from the same bug: the name follows the profile until the person types one.
+    /// Intent, from the same bug: the name follows the chosen device until the person types one.
     func testATypedNameStaysUntilThePersonClearsIt() {
         var name = DeviceNameField()
-        name.follow(profile: "medium_phone")
+        name.follow("Medium Phone")
         name.edit("Work phone")
-        name.follow(profile: "small_phone")
+        name.follow("Small Phone")
         XCTAssertEqual(name.text, "Work phone")
         name.edit("")
-        name.follow(profile: "medium_tablet")
-        XCTAssertEqual(name.text, "Medium tablet")
+        name.follow("Medium Tablet")
+        XCTAssertEqual(name.text, "Medium Tablet")
     }
 
     func testUniqueSuffixIgnoresCaseBecauseTheVolumeDoes() {

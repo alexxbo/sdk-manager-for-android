@@ -20,27 +20,21 @@ public enum DeviceNaming {
         while lower.contains("\(id)_\(n)".lowercased()) { n += 1 }
         return "\(id)_\(n)"
     }
-
-    /// `medium_phone` as "Medium phone"; the profile id stays visible next to it.
-    public static func profileLabel(_ profile: String) -> String {
-        let words = profile.replacingOccurrences(of: "_", with: " ")
-        return words.prefix(1).uppercased() + words.dropFirst()
-    }
 }
 
-/// The name in the device form: it follows the chosen profile until the person types one.
+/// The name in the device form: it follows the chosen device until the person types one.
 public struct DeviceNameField: Sendable, Equatable {
     public private(set) var text: String
     public private(set) var typed = false
 
     public init(_ text: String = "") { self.text = text }
 
-    public mutating func follow(profile: String) {
-        if !typed { text = DeviceNaming.profileLabel(profile) }
+    public mutating func follow(_ device: String) {
+        if !typed { text = device }
     }
 
     /// SwiftUI also writes a text field's unchanged text back when the field gets the focus, so only a different text
-    /// counts as typing. A cleared field holds no typed name and follows the profile again.
+    /// counts as typing. A cleared field holds no typed name and follows the device again.
     public mutating func edit(_ new: String) {
         guard new != text else { return }
         text = new
@@ -218,7 +212,7 @@ extension DeviceActions {
         return id
     }
 
-    private func newIdentifier(_ displayName: String) throws -> String {
+    func newIdentifier(_ displayName: String) throws -> String {
         let base = DeviceNaming.identifier(for: displayName)
         guard !base.isEmpty else { throw DeviceError.failed("Enter a name with at least one letter or digit.") }
         let taken = Set(((try? FileManager.default.contentsOfDirectory(at: env.avdHome, includingPropertiesForKeys: nil)) ?? [])

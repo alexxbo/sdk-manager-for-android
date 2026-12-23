@@ -27,8 +27,10 @@
 
 - **SDK Platforms and SDK Tools.** Install, update and remove packages from the Stable, Beta or Canary channel,
   with platforms and system images grouped by API level.
-- **Devices.** Create a device from a profile the Android CLI offers and name it, copy a device, start, cold boot or
-  stop an emulator, wipe its data, delete its Quick Boot snapshot, delete it or show it in Finder.
+- **Devices.** Create a Pixel or generic phone, tablet or foldable on the system image you choose, or a desktop device
+  from the Android CLI's profiles. A frame appears around the emulator when the SDK has that model's skin in
+  `skins`. Copy a device, start, cold boot or stop an emulator, wipe its data, delete its Quick Boot snapshot, delete it
+  or show it in Finder.
 - **Phones, mirroring and APKs.** Phones that adb sees are listed under the emulators. **Mirror** opens a phone's screen
   in Google's device hub window (a running emulator has **Mirror screen** in its More menu); this needs Android CLI 1.1.
   Drop an `.apk` file on a phone or a running emulator to install it; several files dropped together are installed as the

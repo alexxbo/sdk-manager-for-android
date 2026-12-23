@@ -60,6 +60,17 @@ public struct LicenseIndex: Sendable {
         return texts.isEmpty ? nil : LicenseIndex(packages: packages, texts: texts)
     }
 
+    /// What an install of these packages accepts. Nil when the index does not know one of them, so that no install runs
+    /// with a license unseen.
+    public func unaccepted(installing wanted: [ListedPackage], installed: [InstalledPackage], sdk: URL) -> [SDKLicense]? {
+        var ids = Set<String>()
+        for w in wanted {
+            guard let p = packages.first(where: { $0.path == w.path && VersionOrder.compare($0.version, w.version) == .orderedSame }) else { return nil }
+            ids.insert(p.license)
+        }
+        return unaccepted(ids, installed: installed, sdk: sdk)
+    }
+
     private static func archives(_ package: [Wire]) -> [String: Int64] {
         var out: [String: Int64] = [:]
         for a in package where a.number == 8 {

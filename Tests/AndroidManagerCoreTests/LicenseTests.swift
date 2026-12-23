@@ -74,6 +74,18 @@ final class LicenseTests: XCTestCase {
         XCTAssertEqual(try index().unaccepted(for: run, sdk: env.sdk).map(\.id), ["android-sdk-license"])
     }
 
+    /// An install of a new device's packages also accepts the licenses of the packages already there, so those are shown
+    /// too, and a package the index does not know is reported instead of installed with its license unseen.
+    func testAnInstallShowsEveryLicenseItWouldAccept() throws {
+        let env = try makeScratchEnv()
+        let i = try index()
+        let platform = ListedPackage(path: "platforms/android-36", version: "2", description: "")
+        let image = InstalledPackage(path: "system-images/android-36/google_apis_playstore/arm64-v8a", displayName: "", version: "7.0.0",
+                                     obsolete: false, directory: "", sizeBytes: 0)
+        XCTAssertEqual(i.unaccepted(installing: [platform], installed: [image], sdk: env.sdk)?.map(\.id), ["android-sdk-arm-dbt-license", "android-sdk-license"])
+        XCTAssertNil(i.unaccepted(installing: [ListedPackage(path: "platforms/android-99", version: "1", description: "")], installed: [], sdk: env.sdk))
+    }
+
     func testATruncatedIndexIsUnreadableRatherThanGuessed() throws {
         let data = try fixtureData("license-index/repository.bin")
         XCTAssertNil(LicenseIndex.parse(data.prefix(data.count / 2)))
