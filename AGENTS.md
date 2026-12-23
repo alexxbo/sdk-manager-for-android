@@ -50,7 +50,7 @@ Build and test: `swift build`, `swift test --skip JourneyTests`.
 - `avdmanager` is a JVM tool and ignores `$HOME`: set `ANDROID_AVD_HOME` too, or it writes into the real AVD folder.
 - Update check test hooks: `AM_RELEASES_URL=<url>` (a `file://` URL works) replaces the GitHub releases endpoint and
   `AM_CASK=<owner>/<tap>/<token>` replaces `alexxbo/tap/sdk-manager-for-android`, so a scratch tap can be upgraded.
-  `update-check.json` in the support folder holds the last check; delete it to ask again before 24 hours pass.
+  `update-check.json` in the support folder holds the last check; delete it to ask again before an hour passes.
 - After `brew upgrade` the new bundle is quarantined again, and clearing it works on a bundle that was never launched
   quarantined; on one that was, macOS answered "Operation not permitted". `open` passes the caller's environment on.
 - Homebrew's `android` is a launcher that runs `~/.android/bin/android-cli` (downloaded only when missing), so

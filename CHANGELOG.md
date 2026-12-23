@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows
   Homebrew install, with a button that runs `android update`.
 - Show the text of each SDK license you have not accepted before an install.
 - Offer to install the platforms, build-tools and NDKs that your projects name and the SDK lacks.
+- Check for a new app version at launch at most once an hour instead of once a day, so the **Update** item appears sooner
+  after a release.
 
 ## [1.1.0] - 2026-12-22
 
