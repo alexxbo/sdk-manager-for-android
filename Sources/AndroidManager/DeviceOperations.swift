@@ -136,4 +136,65 @@ extension AppModel {
     }
 
     func showInFinder(_ a: AVD) { NSWorkspace.shared.activateFileViewerSelecting([a.directory]) }
+
+    // MARK: Connected devices
+
+    func refreshPhones() async {
+        let act = DeviceActions(env: env)
+        guard act.adbInstalled else { connected = ConnectedDevices(); phonesError = nil; return }
+        do {
+            connected = try await act.connectedDevices()
+            phonesError = nil
+        } catch {
+            connected = ConnectedDevices()
+            phonesError = "adb could not list devices: \(error.localizedDescription)"
+        }
+    }
+
+    var canMirror: Bool { !cliMissing && MirrorSupport.supported(cliVersion: engineVersion) }
+
+    func mirror(serial: String, name: String) {
+        guard canMirror else { return }
+        let env = self.env
+        flash("Opening a mirror window for \(name). The first time can take a while.")
+        Task {
+            do { try await DeviceActions(env: env).mirror(serial: serial) }
+            catch { statusMessage = "Could not mirror \(name): \(error.localizedDescription)" }
+        }
+    }
+
+    /// A status message that clears itself unless something else replaced it meanwhile.
+    private func flash(_ message: String) {
+        statusMessage = message
+        Task {
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            if statusMessage == message { statusMessage = nil }
+        }
+    }
+
+    /// Takes a drop on a device row. Returns false when nothing in it can be installed.
+    @discardableResult
+    func installAPKs(_ urls: [URL], serial: String, name: String) -> Bool {
+        guard !busy, !cliMissing else { return false }
+        let apks = urls.filter { $0.pathExtension.lowercased() == "apk" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        guard !apks.isEmpty, apks.count == urls.count else {
+            flash("Only .apk files can be installed.")
+            return false
+        }
+        let env = self.env
+        statusMessage = nil
+        begin(Operation(
+            title: "Install on \(name)", verb: "Install",
+            items: apks.map { OperationItem(name: $0.lastPathComponent, detail: $0.deletingLastPathComponent().path, size: DiskSize.allocated($0)) },
+            note: apks.count > 1
+                ? "These files are installed together, as the split APKs of one app. To install several apps, drop them one at a time."
+                : "An app that is already installed is updated and keeps its data.",
+            danger: false, option: nil
+        ) { log, _ in
+            do { try await DeviceActions(env: env).install(apks: apks, serial: serial, onLine: log) }
+            catch is CancellationError { throw OperationFailure("Cancelled.") }
+            return "Installed on \(name)."
+        })
+        return true
+    }
 }

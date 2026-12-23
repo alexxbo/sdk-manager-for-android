@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+- List the phones adb sees on the Devices tab, with their connection state.
+- Mirror a phone, or a running emulator from its More menu, in Google's device hub window (needs Android CLI 1.1).
+- Drop APK files on a phone or a running emulator to install them, after a confirmation.
 - Show a notice when the Android CLI that runs is out of date, including a copy in `~/.android/bin` that stays behind the
   Homebrew install, with a button that runs `android update`.
 - Show the text of each SDK license you have not accepted before an install.

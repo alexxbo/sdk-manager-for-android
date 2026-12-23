@@ -51,6 +51,13 @@ enum SnapshotDriver {
             case "copy-device": if let a = avd(arg) { m.copyDevice(a) }
             case "submit-device": m.submitDeviceForm()
             case "cancel-device": m.deviceForm = nil
+            case "mirror":
+                if let a = avd(arg), let s = m.connected.emulatorSerials[a.name] { m.mirror(serial: s, name: a.displayName) }
+            case "install":
+                // "install:<device name>=<apk path>+<apk path>": what a drop on that running device's row does.
+                if let p = arg?.split(separator: "=", maxSplits: 1).map(String.init), p.count == 2, let a = avd(p[0]), let s = m.connected.emulatorSerials[a.name] {
+                    m.installAPKs(p[1].split(separator: "+").map { URL(fileURLWithPath: String($0)) }, serial: s, name: a.displayName)
+                }
             case "appearance": NSApp.appearance = NSAppearance(named: arg == "light" ? .aqua : .darkAqua)
             case "more": if let a = avd(arg) { m.menu.triggers["more:\(a.name)"]?() }
             case "closemenu": m.menu.close()

@@ -7,7 +7,7 @@ without an IDE. It drives Google's Android CLI (`android`, Homebrew) with
 
 ## Layout
 
-- `Sources/AndroidManagerCore` — parsers, catalog, change runner, device actions, project scanner (no UI).
+- `Sources/AndroidManagerCore` — parsers, catalog, change runner, device actions, connected phones, project scanner (no UI).
 - `Sources/AndroidManager` — SwiftUI app. `M3/` holds the Material Design 3 scheme (dynamic light/dark colours), fonts,
   custom shapes, controls and in-window menu and dialog overlays; `Resources/Fonts` the bundled TTFs, which
   `build-app.sh` copies to `Contents/Resources/Fonts`.
@@ -66,6 +66,12 @@ Build and test: `swift build`, `swift test --skip JourneyTests`.
 - `AM_ANDROID_BINARY=<path>` replaces the CLI lookup (to show the missing-CLI banner without touching the install).
 - Never call `android sdk update` without a package: it updates everything.
 - Running AVDs are detected from the process table, not from `multiinstance.lock` (it stays after exit).
+- Phones come from `<sdk>/platform-tools/adb devices -l`, read only while the Devices tab is up (it starts the adb server).
+  `android install` takes a serial, not an AVD name, so running emulators are matched with `adb -s <serial> emu avd name`.
+  The `mirror:<device>` and `install:<device>=<apk>[+<apk>]` AM_SHOTS steps mirror and drop on a running device.
+  To try it away from real phones and other emulators, start a private server first:
+  `ANDROID_ADB_SERVER_PORT=5038 ADB_LOCAL_TRANSPORT_MAX_PORT=5554 adb --one-device none start-server`, and keep the port
+  set for the emulator and the app.
 
 ## Create and copy devices
 

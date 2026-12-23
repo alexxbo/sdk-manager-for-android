@@ -29,6 +29,10 @@
   with platforms and system images grouped by API level.
 - **Devices.** Create a device from a profile the Android CLI offers and name it, copy a device, start, cold boot or
   stop an emulator, wipe its data, delete its Quick Boot snapshot, delete it or show it in Finder.
+- **Phones, mirroring and APKs.** Phones that adb sees are listed under the emulators. **Mirror** opens a phone's screen
+  in Google's device hub window (a running emulator has **Mirror screen** in its More menu); this needs Android CLI 1.1.
+  Drop an `.apk` file on a phone or a running emulator to install it; several files dropped together are installed as the
+  split APKs of one app. Listing and installing use the SDK's Platform-Tools.
 - **Licenses before you install.** When a package needs an SDK license you have not accepted, the confirm dialog shows
   its text first.
 - **Android CLI check.** The app tells you when the CLI that runs is out of date, and updates it on your click. This

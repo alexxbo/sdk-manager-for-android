@@ -44,6 +44,9 @@ final class AppModel: ObservableObject {
     @Published var available: [ListedPackage] = []
     @Published var availableDate: Date?
     @Published var avds: [AVD] = []
+    @Published var connected = ConnectedDevices()
+    /// Nil while adb answers; otherwise why the Phones list may be missing devices.
+    @Published var phonesError: String?
     @Published var scan: ScanResult?
     @Published var cleanup: [CleanupItem] = []
     @Published var loadingSDK = false
@@ -106,6 +109,8 @@ final class AppModel: ObservableObject {
         avds = await Task.detached { AVDScanner.list(env: env, running: running) }.value
         cleanup = await Task.detached { Cleanup.scan(home: env.home) }.value
         loadingSDK = false
+        // Only for the tab that shows them: listing starts the adb server when none runs.
+        if tab == .devices { await refreshPhones() }
         let act = DeviceActions(env: env)
         for i in avds.indices where !avds[i].running {
             let has = await act.hasQuickBootSnapshot(avds[i])
