@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format follows
 - A menu bar icon lists your devices with Start, Cold boot, Start headless (needs Android CLI 1.1) and Stop, and marks
   SDK updates found in the last loaded package list. Closing the window now leaves the app running; quit it with ⌘Q or
   from the menu bar. The app has one window.
+- A device keeps its name and system image on the Devices tab after the emulator rewrites its `config.ini` with spaces
+  around `=`. It showed the folder name and "Image not installed" before.
 
 ## [1.1.0] - 2026-12-22
 

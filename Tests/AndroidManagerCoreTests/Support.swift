@@ -21,11 +21,11 @@ func makeScratchEnv() throws -> AMEnvironment {
                          projectsRoot: root.appendingPathComponent("projects"), supportDir: root.appendingPathComponent("support"))
 }
 
-func addAVD(_ env: AMEnvironment, name: String, files: [String]) throws -> AVD {
+func addAVD(_ env: AMEnvironment, name: String, files: [String], config: String = "Pixel_10.config.ini") throws -> AVD {
     let dir = env.avdHome.appendingPathComponent(name + ".avd")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     try "avd.ini.encoding=UTF-8\npath=\(dir.path)\ntarget=android-37.2\n".write(to: env.avdHome.appendingPathComponent(name + ".ini"), atomically: true, encoding: .utf8)
-    try fixture("Pixel_10.config.ini").write(to: dir.appendingPathComponent("config.ini"), atomically: true, encoding: .utf8)
+    try fixture(config).write(to: dir.appendingPathComponent("config.ini"), atomically: true, encoding: .utf8)
     for f in files where f != "config.ini" {
         let u = dir.appendingPathComponent(f)
         try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
