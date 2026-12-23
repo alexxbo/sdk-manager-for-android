@@ -13,6 +13,7 @@ without an IDE. It drives Google's Android CLI (`android`, Homebrew) with
   `build-app.sh` copies to `Contents/Resources/Fonts`.
 - `Tests/AndroidManagerTests` — tests of `AppModel`, for behaviour that only the app's own state shows.
 - `Tests/AndroidManagerCoreTests` — unit tests on real CLI output, `package.xml` and AVD ini files.
+  `ConfirmDialogTests` opens the app's confirm dialog in a window and sends it keys.
   `JourneyTests` run the real CLI and emulator and only when `AM_SCRATCH_ROOT` points at a scratch folder
   holding `home/` and `sdk/`; they refuse any path containing `Library/Android`.
 - `reference/rea-captures` — CLI 1.1 captures kept as a regression reference.

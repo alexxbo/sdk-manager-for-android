@@ -73,10 +73,17 @@ struct OperationDialog: View {
             HStack(spacing: 8) {
                 Spacer()
                 Button("Cancel") { m.closeOperation() }.keyboardShortcut(.cancelAction).buttonStyle(M3ButtonStyle(kind: .text)).focusEffectDisabled()
-                Button(op.verb, role: op.danger ? .destructive : nil) { m.run() }
+                Button(op.verb, role: op.danger ? .destructive : nil) { if !pressedByKeyRepeat { m.run() } }
                     .keyboardShortcut(.defaultAction).buttonStyle(M3ButtonStyle(kind: .filled)).focusEffectDisabled()
             }
         }
+    }
+
+    /// A Return still held down from the form that opened this dialog repeats into it, and would accept a license unread.
+    private var pressedByKeyRepeat: Bool {
+        // isARepeat raises an exception on an event that is not a key event.
+        guard let e = NSApp.currentEvent, e.type == .keyDown else { return false }
+        return e.isARepeat
     }
 
     private var running: some View {

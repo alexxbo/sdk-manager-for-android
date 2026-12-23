@@ -14,7 +14,7 @@ let package = Package(
         .testTarget(name: "AndroidManagerTests", dependencies: ["AndroidManager", "AndroidManagerCore"]),
         .testTarget(
             name: "AndroidManagerCoreTests",
-            dependencies: ["AndroidManagerCore"],
+            dependencies: ["AndroidManagerCore", "AndroidManager"],
             resources: [.copy("Fixtures")]
         ),
     ]
