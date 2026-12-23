@@ -3,8 +3,9 @@ import XCTest
 @testable import AndroidManager
 @testable import AndroidManagerCore
 
-/// Intent (the follow-up on Return in the New device form): a Return held down since that form never accepts the
-/// licenses in the dialog that opens after it; accepting takes a separate press.
+/// Intent (two follow-ups on Return in the New device form): a Return held down since that form never accepts the
+/// licenses in the dialog that opens after it, and one held down since the confirmation never closes the result of the
+/// run; each takes a separate press.
 @MainActor
 final class ConfirmDialogTests: XCTestCase {
     private var window: NSWindow!
@@ -46,6 +47,7 @@ final class ConfirmDialogTests: XCTestCase {
     }
 
     private func isConfirming(_ m: AppModel) -> Bool { if case .confirm = m.phase { return true }; return false }
+    private func hasFailed(_ m: AppModel) -> Bool { if case .finished(_, false) = m.phase { return true }; return false }
 
     func testAHeldReturnDoesNotAcceptTheLicensesAndTheNextPressDoes() throws {
         let m = try openLicenseDialog()
@@ -53,5 +55,17 @@ final class ConfirmDialogTests: XCTestCase {
         XCTAssertTrue(isConfirming(m), "key repeats accepted the licenses")
         pressReturn(repeated: false)
         XCTAssertFalse(isConfirming(m), "a separate press has to accept")
+    }
+
+    func testAHeldReturnLeavesTheResultOfAFailedRunAndTheNextPressCloses() throws {
+        let m = try openLicenseDialog()
+        pressReturn(repeated: false)
+        for _ in 0..<100 where !hasFailed(m) { pump(0.05) }
+        XCTAssertTrue(hasFailed(m), "the run has to end before the key repeats")
+        pump(0.3)
+        for _ in 0..<10 { pressReturn(repeated: true) }
+        XCTAssertNotNil(m.operation, "key repeats closed the message")
+        pressReturn(repeated: false)
+        XCTAssertNil(m.operation, "a separate press has to close")
     }
 }

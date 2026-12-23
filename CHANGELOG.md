@@ -21,6 +21,8 @@ All notable changes to this project are documented here. The format follows
   notice appears without a restart. The notice also goes away after you update the CLI in a terminal.
 - Holding Return in **New device** no longer accepts the SDK licenses in the dialog that opens next. The main button of
   every confirmation, such as **Delete device**, now takes a press of its own.
+- Holding Return no longer closes the message of a run that ends while the key is down, such as the reason an install
+  failed. **Close** now takes a press of its own.
 
 ## [1.2.0] - 2026-12-23
 
