@@ -11,6 +11,7 @@ let package = Package(
     targets: [
         .target(name: "AndroidManagerCore"),
         .executableTarget(name: "AndroidManager", dependencies: ["AndroidManagerCore"], resources: [.copy("Resources/Fonts")]),
+        .testTarget(name: "AndroidManagerTests", dependencies: ["AndroidManager", "AndroidManagerCore"]),
         .testTarget(
             name: "AndroidManagerCoreTests",
             dependencies: ["AndroidManagerCore"],

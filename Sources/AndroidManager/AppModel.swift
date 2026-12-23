@@ -67,6 +67,7 @@ final class AppModel: ObservableObject {
     @Published var outdatedCLI: OutdatedCLI?
     private var cliInfo: CLIInfo?
     private var publishedCLI: String?
+    private var cliCheckedAt: Date?
     @Published var tab: MainTab = .platforms
     @Published var starCardVisible = false
     /// Read once: Homebrew moves its receipt while it upgrades the running app, and a read at that moment would say DMG.
@@ -106,7 +107,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Reads only the disk: package.xml files, AVD folders and the process table. It never runs the CLI,
-    /// because even `android sdk list` writes into the SDK folder. (Only `-V`, which takes no SDK, runs at launch.)
+    /// because even `android sdk list` writes into the SDK folder. (Only `info`, which leaves that folder alone, runs unasked.)
     func reload() async {
         loadingSDK = true
         let env = self.env
@@ -132,14 +133,28 @@ final class AppModel: ObservableObject {
         outdatedCLI = cliInfo.flatMap { CLIStatus.outdated($0, published: publishedCLI) }
     }
 
-    /// Any failure is silent: offline, the launcher's version is still compared.
-    func checkLatestCLI() async {
-        guard let info = cliInfo else { return }
+    /// Any failure is silent: offline, the launcher's version is still compared. An answer without a version (a server's
+    /// error page) is a failure too: it must not hide a notice the last check gave.
+    func checkLatestCLI(now: Date = Date()) async {
+        guard cliInfo != nil else { return }
         // AM_CLI_METADATA_URL is a test hook; a file URL works.
         let url = ProcessInfo.processInfo.environment["AM_CLI_METADATA_URL"] ?? CLIStatus.metadataURL
-        guard let u = URL(string: url), let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: u, timeoutInterval: 15)) else { return }
-        publishedCLI = CLIStatus.publishedVersion(metadata: String(decoding: data, as: UTF8.self))
-        outdatedCLI = CLIStatus.outdated(info, published: publishedCLI)
+        guard let u = URL(string: url), let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: u, timeoutInterval: 15)),
+              let published = CLIStatus.publishedVersion(metadata: String(decoding: data, as: UTF8.self)) else { return }
+        publishedCLI = published
+        cliCheckedAt = now
+        // Read after the wait: the CLI can have been updated from the notice meanwhile.
+        outdatedCLI = cliInfo.flatMap { CLIStatus.outdated($0, published: published) }
+    }
+
+    /// For the running app. It reads the installed CLI again as well: a terminal can have updated it since the last check,
+    /// and a notice made from the old number would call a current CLI out of date.
+    func recheckCLI(now: Date = Date()) async {
+        guard UpdateCheck.isDue(lastCheck: cliCheckedAt, now: now) else { return }
+        // The run may be `android update`, which is replacing the file that would be started here.
+        if case .running = phase { return }
+        await version()
+        await checkLatestCLI(now: now)
     }
 
     func updateCLI() {

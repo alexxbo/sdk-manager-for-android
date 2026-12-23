@@ -124,7 +124,8 @@ Each release has a `.sha256` file to check the download: `shasum -a 256 -c SDK-M
 
 ### Updates
 
-At each launch the app also reads the newest Android CLI version number from `dl.google.com`.
+At launch and once an hour while it runs, also with the window closed, the app reads the newest Android CLI version
+number from `dl.google.com`. When the CLI you run is older, a notice in the window offers to update it.
 
 The version is at the bottom of the navigation rail. At launch and while it runs, also with the window closed, the app
 asks GitHub for the list of releases once an hour (one request to `api.github.com`, no sign-in; the request carries the
