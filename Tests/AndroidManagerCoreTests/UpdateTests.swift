@@ -74,11 +74,12 @@ final class UpdateCheckTests: XCTestCase {
         XCTAssertNil(UpdateCheck.parse(Data("<html>".utf8)))
     }
 
-    func testChecksAtMostOncePerDay() {
+    /// Asked for after 1.1.0 came out 39 minutes after a daily check and stayed hidden at the next day's launch.
+    func testChecksAtMostOncePerHour() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertTrue(UpdateCheck.isDue(lastCheck: nil, now: now))
-        XCTAssertFalse(UpdateCheck.isDue(lastCheck: now.addingTimeInterval(-23 * 3600), now: now))
-        XCTAssertTrue(UpdateCheck.isDue(lastCheck: now.addingTimeInterval(-24 * 3600), now: now))
+        XCTAssertFalse(UpdateCheck.isDue(lastCheck: now.addingTimeInterval(-59 * 60), now: now))
+        XCTAssertTrue(UpdateCheck.isDue(lastCheck: now.addingTimeInterval(-60 * 60), now: now))
         XCTAssertTrue(UpdateCheck.isDue(lastCheck: now.addingTimeInterval(3600), now: now), "a clock set back must not stop checks for good")
     }
 

@@ -14,7 +14,7 @@ extension AppModel {
         return URL(string: hook ?? UpdateCheck.releasesURL)!
     }
 
-    /// Shows what the last check found at once, and asks GitHub again only when a day has passed. Any failure is silent:
+    /// Shows what the last check found at once, and asks GitHub again only when the interval has passed. Any failure is silent:
     /// the next launch tries again, and a missing network is no reason to tell the person anything.
     func checkForUpdate() async {
         guard let current = Self.bundleVersion else { return }
