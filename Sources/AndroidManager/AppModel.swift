@@ -23,6 +23,8 @@ struct Operation: Identifiable {
     let option: OperationOption?
     /// False for a run that must not be cut halfway, such as Homebrew replacing the app's own bundle.
     var cancellable = true
+    /// For a run started from the menu bar: a success leaves no dialog behind, a failure brings the window up to show it.
+    var fromMenuBar = false
     /// Runs on the main actor once the work has finished without an error.
     var afterSuccess: (@MainActor () -> Void)?
     let work: @Sendable (_ log: @escaping @Sendable (String) -> Void, _ optionOn: Bool) async throws -> String
@@ -72,6 +74,8 @@ final class AppModel: ObservableObject {
     @Published var updateDialog = false
     @Published var deviceForm: DeviceForm?
     let menu = M3MenuState()
+    /// Set by the main window; it keeps working after that window is closed.
+    var showWindow: () -> Void = {}
     /// AM_DEFAULTS_SUITE points a screenshot run at a scratch defaults domain: a scratch HOME does not redirect UserDefaults.
     private let defaults = ProcessInfo.processInfo.environment["AM_DEFAULTS_SUITE"].flatMap { UserDefaults(suiteName: $0) } ?? .standard
     private static let successesKey = "starRequest.successes", answeredKey = "starRequest.answered"
@@ -333,10 +337,17 @@ final class AppModel: ObservableObject {
                 phase = .finished(msg, true)
                 defaults.set(defaults.integer(forKey: Self.successesKey) + 1, forKey: Self.successesKey)
                 op.afterSuccess?()
+                // Not closeOperation(): that also drops the package ticks the person has not applied yet.
+                if op.fromMenuBar {
+                    operation = nil
+                    showStarCardIfDue()
+                    await reload()
+                }
             } catch {
                 flush.cancel()
                 log = box.lines
                 phase = .finished((error as? OperationFailure)?.message ?? error.localizedDescription, false)
+                if op.fromMenuBar { showWindow() }
             }
         }
     }

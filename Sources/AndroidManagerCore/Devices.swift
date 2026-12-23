@@ -93,6 +93,19 @@ public enum RunningDetector {
     public static func current() async -> Set<String> {
         names(fromPS: await Runner.run("/bin/ps", ["-axo", "command="]).output)
     }
+
+    /// Blocking: a menu has to hold the right state before it appears.
+    public static func currentNow() -> Set<String> {
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/bin/ps")
+        process.arguments = ["-axo", "command="]
+        process.standardOutput = pipe
+        guard (try? process.run()) != nil else { return [] }
+        // Read before waiting: the process table can be larger than the pipe buffer.
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return names(fromPS: String(decoding: data, as: UTF8.self))
+    }
 }
 
 public enum DeviceError: Error, LocalizedError, Equatable {

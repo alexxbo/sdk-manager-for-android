@@ -53,6 +53,11 @@ public enum Catalog {
         return entries
     }
 
+    /// The installed packages for which the list holds a newer stable revision: the rows the main window offers to update.
+    public static func updates(available: [ListedPackage], installed: [InstalledPackage]) -> [CatalogEntry] {
+        build(available: available, installed: installed).filter { $0.updateTo != nil && !$0.obsolete }
+    }
+
     public static func tab(of path: String) -> CatalogTab {
         let head = path.split(separator: "/").first.map(String.init) ?? path
         return ["platforms", "sources", "system-images", "add-ons"].contains(head) ? .platforms : .tools
