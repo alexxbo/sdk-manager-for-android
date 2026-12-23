@@ -48,7 +48,8 @@
   **Check projects**, the Disk tab also offers to install the platforms, build-tools and NDKs your projects name and the
   SDK lacks.
 - **Native.** A small SwiftUI app in Material Design 3 that follows the macOS light or dark appearance.
-- **No downloader of its own.** It drives Google's Android CLI, the same `android` command you can run yourself.
+- **No SDK downloader of its own.** Packages come through Google's Android CLI, the same `android` command you can run
+  yourself. The app itself downloads only the Pixel frames a new device lacks.
 
 <table>
   <tr>

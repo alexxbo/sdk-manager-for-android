@@ -1,3 +1,4 @@
+import Network
 import XCTest
 @testable import AndroidManagerCore
 
@@ -79,18 +80,30 @@ final class DeviceFrameTests: XCTestCase {
         XCTAssertEqual(skins(env), ["pixel_9", "pixel_9/back.webp"])
     }
 
-    /// A cancelled creation must not leave a frame behind half done.
-    func testACancelledDownloadLeavesNothing() async throws {
-        let env = try makeScratchEnv()
-        let pixel = try model("pixel_9"), source = archives()
-        let task = Task {
-            withUnsafeCurrentTask { $0?.cancel() }
-            try await DeviceActions(env: env).downloadFrame(pixel, from: source)
+    /// A creation cancelled while its frame downloads must stop there and add nothing to the SDK.
+    func testCancellingDuringTheDownloadStopsIt() async throws {
+        // A server that takes the request and never answers, as a stalled connection would.
+        let server = try NWListener(using: .tcp, on: .any)
+        defer { server.cancel() }
+        let ready = expectation(description: "the server listens"), asked = expectation(description: "the request arrived")
+        server.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+        server.newConnectionHandler = { connection in
+            connection.start(queue: .global())
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { _, _, _, _ in asked.fulfill() }
         }
-        do {
-            try await task.value
-            XCTFail("a cancelled download installed a frame")
-        } catch {}
+        server.start(queue: .global())
+        await fulfillment(of: [ready], timeout: 5)
+        let port = try XCTUnwrap(server.port).rawValue
+        let env = try makeScratchEnv()
+        let pixel = try model("pixel_9"), source = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/"))
+        let download = Task { try await DeviceActions(env: env).downloadFrame(pixel, from: source) }
+        await fulfillment(of: [asked], timeout: 5)
+        download.cancel()
+        let ended = expectation(description: "the download ended")
+        Task { _ = await download.result; ended.fulfill() }
+        // Well under the request's own 30 second timeout.
+        await fulfillment(of: [ended], timeout: 5)
+        if case .success = await download.result { XCTFail("a cancelled download succeeded") }
         XCTAssertEqual(skins(env), [])
     }
 }
