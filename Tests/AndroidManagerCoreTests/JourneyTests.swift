@@ -32,6 +32,27 @@ final class JourneyTests: XCTestCase {
         XCTAssertNil(SDKScanner.installed(sdk: env.sdk).first { $0.path == pkg })
     }
 
+    /// The licenses listed before an install must be the ones the real CLI then records, with the license of a package
+    /// that is already in the SDK. This breaks first if a CLI version accepts more or fewer of them.
+    func testTheRealCLIRecordsTheLicensesShownBeforeAnInstall() async throws {
+        var env = try scratch()
+        env.sdk = env.supportDir.appendingPathComponent("license-sdk-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: env.sdk, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: env.sdk) }
+        _ = await Runner.run(env.androidBinary, env.androidArgs(["sdk", "list"]), environment: env.childEnvironment)
+        let index = try XCTUnwrap(LicenseIndex.load(sdk: env.sdk))
+        let image = try XCTUnwrap(index.packages.first { $0.license == "android-googlexr-license" })
+        let dir = env.sdk.appendingPathComponent(image.path)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try image.installedXML.write(to: dir.appendingPathComponent("package.xml"), atomically: true, encoding: .utf8)
+        let changes = [PlannedChange(kind: .install, entry: entry("extras/google/market_licensing", "1.0.0"))]
+        let shown = index.unaccepted(for: changes, sdk: env.sdk).map(\.id)
+        XCTAssertEqual(shown, ["android-googlexr-license", "android-sdk-license"])
+        let result = await ChangeRunner.run(changes, env: env, onLine: { _ in })
+        XCTAssertEqual(result.first?.1, .done)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: env.sdk.appendingPathComponent("licenses").path).sorted(), shown)
+    }
+
     /// The Update button runs `sdk update <path>`; an installed copy whose recorded revision is older must come back to the listed one.
     func testUpdateBringsAnOlderInstalledPackageToTheListedVersion() async throws {
         let env = try scratch()

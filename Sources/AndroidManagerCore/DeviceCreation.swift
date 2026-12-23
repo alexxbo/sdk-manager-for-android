@@ -156,7 +156,7 @@ extension DeviceActions {
             try p.installedXML.write(to: xml, atomically: true, encoding: .utf8)
         }
         guard let index, !needed.isEmpty else { return DeviceDownloads(packages: [], licenses: []) }
-        return DeviceDownloads(packages: needed, licenses: index.unaccepted(licenses.union(index.licenses(ofInstalled: installed)), sdk: env.sdk))
+        return DeviceDownloads(packages: needed, licenses: index.unaccepted(licenses, installed: installed, sdk: env.sdk))
     }
 
     /// The SHA-1 in "Failed to download package archive for <package>: <sdk>/.sdk/arch/<sha1>.part". It names one

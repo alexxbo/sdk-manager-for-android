@@ -11,7 +11,8 @@ All notable changes to this project are documented here. The format follows
 - Drop APK files on a phone or a running emulator to install them, after a confirmation.
 - Show a notice when the Android CLI that runs is out of date, including a copy in `~/.android/bin` that stays behind the
   Homebrew install, with a button that runs `android update`.
-- Show the text of each SDK license you have not accepted before an install.
+- Show the text of each SDK license you have not accepted before an install or update. This includes the licenses of
+  packages already in the SDK, which the Android CLI accepts in the same run.
 - **New device** checks what the Android CLI will download for the profile. If a license is not accepted yet, the app
   lists the packages with their sizes and shows the license before anything is downloaded.
 - **New device** fills in the name of the chosen profile and keeps it in step with the profile until you type a name.

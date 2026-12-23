@@ -246,7 +246,7 @@ final class AppModel: ObservableObject {
         guard !busy else { return }
         let env = self.env
         let adding = changes.filter { $0.kind != .remove }
-        let licenses = index?.unaccepted(for: adding.map { ($0.entry.path, $0.kind == .update ? $0.entry.updateTo ?? $0.entry.version : $0.entry.version) }, sdk: env.sdk) ?? []
+        let licenses = index?.unaccepted(for: changes, sdk: env.sdk) ?? []
         let items = changes.map { c in
             OperationItem(name: c.entry.title.isEmpty ? c.entry.path : c.entry.title,
                           detail: "\(c.kind.rawValue.capitalized) · \(c.entry.path) · \(c.entry.version)", size: c.knownSize)

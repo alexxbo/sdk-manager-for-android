@@ -65,8 +65,8 @@ Build and test: `swift build`, `swift test --skip JourneyTests`.
 - The CLI accepts licenses silently on install, so the confirm dialog is the only place a person sees them. The texts
   and each package's license id come from the CLI's protocol-buffer index, `<sdk>/.sdk/objects/<refs/remote>`, which
   `sdk list` writes. A license is accepted when `licenses/<id>` holds the SHA-1 of its text with wrapped lines joined
-  and runs of spaces collapsed. An install also accepts the license of each package already in the SDK whose exact
-  revision the index lists. The AM_SHOTS steps `confirm-missing` and `confirm-cli-update` open the two new confirm dialogs.
+  and runs of spaces collapsed. An install or update also accepts the license of each package already in the SDK whose
+  exact revision the index lists; a removal accepts none. The AM_SHOTS steps `confirm-missing` and `confirm-cli-update` open the two new confirm dialogs.
 - `AM_ANDROID_BINARY=<path>` replaces the CLI lookup (to show the missing-CLI banner without touching the install).
 - Never call `android sdk update` without a package: it updates everything.
 - Running AVDs are detected from the process table, not from `multiinstance.lock` (it stays after exit).
