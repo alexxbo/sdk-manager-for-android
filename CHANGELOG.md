@@ -12,6 +12,11 @@ All notable changes to this project are documented here. The format follows
   screen's size and resolution, and lets you pick the system image. A device gets its model's frame when the SDK has it
   in `skins`. It opens on Pixel 10; desktop profiles stay, on their own tab.
 
+### Fixed
+
+- Check for a newer Android CLI once an hour while the app runs in the menu bar, not only at launch, so the out-of-date
+  notice appears without a restart. The notice also goes away after you update the CLI in a terminal.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added

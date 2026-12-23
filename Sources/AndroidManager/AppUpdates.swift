@@ -37,6 +37,7 @@ extension AppModel {
         while (try? await Task.sleep(for: .seconds(UpdateCheck.pollInterval), tolerance: .seconds(30), clock: .continuous)) != nil {
             // The open dialog names one release and acts on it; it must not change under the person.
             if !updateDialog { await checkForUpdate() }
+            await recheckCLI()
         }
     }
 
