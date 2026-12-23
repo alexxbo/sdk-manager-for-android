@@ -69,7 +69,8 @@ final class AppModel: ObservableObject {
     private var publishedCLI: String?
     @Published var tab: MainTab = .platforms
     @Published var starCardVisible = false
-    @Published var installKind: InstallKind = .dmg
+    /// Read once: Homebrew moves its receipt while it upgrades the running app, and a read at that moment would say DMG.
+    let installKind = InstallDetector.detect(bundlePath: Bundle.main.bundleURL.path, cask: .current())
     @Published var availableUpdate: Release?
     @Published var updateDialog = false
     @Published var deviceForm: DeviceForm?

@@ -17,8 +17,8 @@ All notable changes to this project are documented here. The format follows
 - **New device** fills in the name of the chosen profile and keeps it in step with the profile until you type a name.
   The field opened empty, so **Create** stayed off until you typed one.
 - Offer to install the platforms, build-tools and NDKs that your projects name and the SDK lacks.
-- Check for a new app version at launch at most once an hour instead of once a day, so the **Update** item appears sooner
-  after a release.
+- Check for a new app version once an hour instead of once a day, at launch and while the app runs in the menu bar, so
+  the **Update** item appears sooner after a release and without a restart.
 - A menu bar icon lists your devices with Start, Cold boot, Start headless (needs Android CLI 1.1) and Stop, and marks
   SDK updates found in the last loaded package list. Closing the window now leaves the app running; quit it with ⌘Q or
   from the menu bar. The app has one window.

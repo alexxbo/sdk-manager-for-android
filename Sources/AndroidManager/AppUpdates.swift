@@ -15,10 +15,9 @@ extension AppModel {
     }
 
     /// Shows what the last check found at once, and asks GitHub again only when the interval has passed. Any failure is silent:
-    /// the next launch tries again, and a missing network is no reason to tell the person anything.
+    /// the next look tries again, and a missing network is no reason to tell the person anything.
     func checkForUpdate() async {
         guard let current = Self.bundleVersion else { return }
-        installKind = InstallDetector.detect(bundlePath: Bundle.main.bundleURL.path, cask: .current())
         let stored = UpdateStore.load(supportDir: env.supportDir)
         availableUpdate = UpdateCheck.newest(above: current, in: stored?.releases ?? [])
         guard UpdateCheck.isDue(lastCheck: stored?.checkedAt) else { return }
@@ -30,6 +29,15 @@ extension AppModel {
               let releases = UpdateCheck.parse(data) else { return }
         try? UpdateStore(checkedAt: Date(), releases: releases).save(supportDir: env.supportDir)
         availableUpdate = UpdateCheck.newest(above: current, in: releases)
+    }
+
+    /// For the life of the app: closing the window leaves it in the menu bar, so launches can be weeks apart.
+    func keepCheckingForUpdate() async {
+        // The continuous clock also counts the time a Mac sleeps, so a check that came due meanwhile runs soon after it wakes.
+        while (try? await Task.sleep(for: .seconds(UpdateCheck.pollInterval), tolerance: .seconds(30), clock: .continuous)) != nil {
+            // The open dialog names one release and acts on it; it must not change under the person.
+            if !updateDialog { await checkForUpdate() }
+        }
     }
 
     func openReleasePage() {

@@ -65,9 +65,12 @@ public struct Release: Codable, Sendable, Equatable {
 
 public enum UpdateCheck {
     public static let releasesURL = "https://api.github.com/repos/alexxbo/sdk-manager-for-android/releases?per_page=20"
-    /// Checks run at launch only. With a day between them, a release that came out minutes after a check stayed hidden
-    /// until the next day; an hour keeps repeated launches well under GitHub's 60 unauthenticated requests an hour.
+    /// With a day between checks, a release that came out minutes after one stayed hidden until the next day; an hour
+    /// keeps repeated launches well under GitHub's 60 unauthenticated requests an hour.
     public static let interval: TimeInterval = 3600
+    /// How often a running app looks whether a check is due. Shorter than `interval`, because a check that failed (offline,
+    /// or a Mac just woken) is not stored and is tried again at the next look: at most 12 requests an hour.
+    public static let pollInterval: TimeInterval = 300
 
     /// Drafts are not public, so they are skipped. A tag that is not a version is skipped as well.
     public static func parse(_ data: Data) -> [Release]? {

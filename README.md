@@ -123,11 +123,11 @@ Each release has a `.sha256` file to check the download: `shasum -a 256 -c SDK-M
 
 At each launch the app also reads the newest Android CLI version number from `dl.google.com`.
 
-The version is at the bottom of the navigation rail. At launch, at most once an hour, the app asks GitHub for the list
-of releases (one request to `api.github.com`, no sign-in; the request carries the app version, and GitHub sees your IP
-address, as for any web request); when a newer version exists, an
-**Update** item appears above the version. A pre-release install is offered pre-releases, a stable install only
-stable releases.
+The version is at the bottom of the navigation rail. At launch and while it runs, also with the window closed, the app
+asks GitHub for the list of releases once an hour (one request to `api.github.com`, no sign-in; the request carries the
+app version, and GitHub sees your IP address, as for any web request). A request that fails is repeated after about five
+minutes. When a newer version exists, an **Update** item appears above the version. A pre-release install is offered
+pre-releases, a stable install only stable releases.
 
 - Installed with Homebrew: **Update and restart** runs `brew update` and `brew upgrade --cask alexxbo/tap/sdk-manager-for-android`,
   clears the quarantine mark from the new copy so macOS does not ask for **Open Anyway** again, and opens the new version.
