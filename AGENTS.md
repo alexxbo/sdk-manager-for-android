@@ -27,8 +27,8 @@ without an IDE. It drives Google's Android CLI (`android`, Homebrew) with
   it skips with a notice when the secret is absent. It runs on Linux, so `update-cask.sh` must work with bash and GNU sed.
   `rerun.yml` reruns the failed jobs of a CI or Release run when none of them got a machine: GitHub cancels a job after
   15 minutes without a free macOS runner, before any step. It stops at attempt 10, so do not rerun such a run by hand
-  before that. It runs from `main` only. The build stays on `macos-26` although `macos-26-intel` is less often short,
-  because it is the only place where CI runs the tests on arm64.
+  before that. It runs from `main` only. The build stays on `macos-26` although Intel runners are short less often,
+  because no other job runs the code on arm64.
 - `icon/AppIcon.icon` — the app icon, an Icon Composer document drawn after the sample icon on Android's adaptive icon
   page: SVG layers for a blue gradient background (`background.svg`, hidden in the dark and tinted styles so the
   system background shows) and a foreground of the eight-point badge (`badge.svg`, `badge-shadow.svg`) and the
