@@ -73,6 +73,14 @@ Build and test: `swift build`, `swift test --skip JourneyTests`.
   `ANDROID_ADB_SERVER_PORT=5038 ADB_LOCAL_TRANSPORT_MAX_PORT=5554 adb --one-device none start-server`, and keep the port
   set for the emulator and the app.
 
+## Menu bar
+
+`MenuBar.swift` rebuilds the menu from the disk and the process table each time it opens. Closing the window keeps the
+app running. The `menubar` AM_SHOTS step prints the menu, draws the icon and takes a picture of the open menu
+(`menubar:<device>` of a device's submenu); the picture uses `screencapture`, which needs the Screen Recording
+permission. `menu-pick:<device>/<title>` or `menu-pick:<title>` performs an item, and `close-window`, `reopen` and
+`windows` check the window.
+
 ## Create and copy devices
 
 The Devices tab runs `android emulator create <profile>`. The CLI names the device after the profile, refuses a taken

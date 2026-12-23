@@ -3,27 +3,29 @@ import AndroidManagerCore
 import Foundation
 
 extension AppModel {
-    private func startNow(_ op: Operation) {
+    private func startNow(_ op: Operation, fromMenuBar: Bool = false) {
         guard !busy, !cliMissing else { return }
+        var op = op
+        op.fromMenuBar = fromMenuBar
         begin(op)
         run()
     }
 
-    func startDevice(_ a: AVD, cold: Bool) {
+    func startDevice(_ a: AVD, cold: Bool, headless: Bool = false, fromMenuBar: Bool = false) {
         let env = self.env
-        let headless = ProcessInfo.processInfo.environment["AM_HEADLESS"] != nil
+        let headless = headless || ProcessInfo.processInfo.environment["AM_HEADLESS"] != nil
         startNow(Operation(title: cold ? "Cold boot \(a.displayName)" : "Start \(a.displayName)", verb: "Start", items: [], note: nil, danger: false, option: nil) { log, _ in
             try await DeviceActions(env: env).start(a, cold: cold, headless: headless, onLine: log)
             return "\(a.displayName) is running."
-        })
+        }, fromMenuBar: fromMenuBar)
     }
 
-    func stopDevice(_ a: AVD) {
+    func stopDevice(_ a: AVD, fromMenuBar: Bool = false) {
         let env = self.env
         startNow(Operation(title: "Stop \(a.displayName)", verb: "Stop", items: [], note: nil, danger: false, option: nil) { log, _ in
             try await DeviceActions(env: env).stop(a, onLine: log)
             return "\(a.displayName) stopped."
-        })
+        }, fromMenuBar: fromMenuBar)
     }
 
     func deleteSnapshot(_ a: AVD) {

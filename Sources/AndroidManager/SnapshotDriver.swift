@@ -6,7 +6,7 @@ import SwiftUI
 /// window, so screenshots need no screen-recording permission. AM_SHOTS picks the steps.
 @MainActor
 enum SnapshotDriver {
-    static func run(model m: AppModel, dir: String) async {
+    static func run(model m: AppModel, menuBar: MenuBarController, dir: String) async {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         let steps = (ProcessInfo.processInfo.environment["AM_SHOTS"] ?? "platforms,tools,sites,devices,disk").split(separator: ",").map(String.init)
         while m.loadingSDK { try? await Task.sleep(nanoseconds: 300_000_000) }
@@ -58,6 +58,19 @@ enum SnapshotDriver {
                 if let p = arg?.split(separator: "=", maxSplits: 1).map(String.init), p.count == 2, let a = avd(p[0]), let s = m.connected.emulatorSerials[a.name] {
                     m.installAPKs(p[1].split(separator: "+").map { URL(fileURLWithPath: String($0)) }, serial: s, name: a.displayName)
                 }
+            // "menubar" draws the icon and the menu, "menubar:<device>" that device's submenu.
+            case "menubar": captureMenu(menuBar, device: arg, name: "menubar-\(counter)" + (arg.map { "-" + $0 } ?? ""), dir: dir)
+            case "menu-pick":
+                // "menu-pick:<device>/<title>" or "menu-pick:<title>", performed through the menu item as a click would.
+                menuBar.menuNeedsUpdate(menuBar.menu)
+                let path = (arg ?? "").split(separator: "/", maxSplits: 1).map(String.init)
+                let parent = path.count == 2 ? menuBar.menu.items.first { $0.title == path[0] }?.submenu : menuBar.menu
+                if let parent, let i = parent.items.firstIndex(where: { $0.title == path.last }), parent.items[i].isEnabled { parent.performActionForItem(at: i) }
+                else { print("menu-pick: \(arg ?? "") is not offered") }
+            case "close-window": NSApp.windows.first { $0.isVisible && $0.canBecomeMain }?.performClose(nil)
+            // Sends the app the reopen event a click on its Dock icon sends.
+            case "reopen": _ = try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration())
+            case "windows": print("WINDOWS visible=\(NSApp.windows.filter { $0.isVisible && $0.canBecomeMain }.count)")
             case "appearance": NSApp.appearance = NSAppearance(named: arg == "light" ? .aqua : .darkAqua)
             case "more": if let a = avd(arg) { m.menu.triggers["more:\(a.name)"]?() }
             case "closemenu": m.menu.close()
@@ -73,7 +86,7 @@ enum SnapshotDriver {
                 })
             case "key":
                 // Posts the key through the real window's event path, so key equivalents and focus behave as for a person.
-                if let w = NSApp.windows.first(where: { $0.isVisible }), let k = Key(rawValue: arg ?? "") {
+                if let w = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }), let k = Key(rawValue: arg ?? "") {
                     w.makeKeyAndOrderFront(nil)
                     NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                         windowNumber: w.windowNumber, context: nil, characters: k.characters, charactersIgnoringModifiers: k.characters, isARepeat: false, keyCode: k.code)!)
@@ -86,14 +99,15 @@ enum SnapshotDriver {
             case "status": m.statusMessage = arg ?? "Status message"
             case "state": break
             case "wait-done":
-                while true { if case .finished = m.phase { break }; try? await Task.sleep(nanoseconds: 500_000_000) }
+                // A run started from the menu bar leaves no dialog when it succeeds.
+                while m.operation != nil { if case .finished = m.phase { break }; try? await Task.sleep(nanoseconds: 500_000_000) }
             default: break
             }
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            if ["key", "state", "slow", "run", "close"].contains(verb) || verb.hasPrefix("confirm") {
+            if ["key", "state", "slow", "run", "close", "menu-pick", "close-window"].contains(verb) || verb.hasPrefix("confirm") {
                 print("STATE after \(s): operation=\(m.operation?.title ?? "none") phase=\(m.phase) menuOpen=\(m.menu.presented != nil)")
             }
-            if !["nodetails", "beta", "close", "run", "reload", "appearance", "closemenu", "closeupdate", "key", "state"].contains(verb) { counter += 1; capture(name: String(format: "%02d-", counter) + s.replacingOccurrences(of: ":", with: "-").replacingOccurrences(of: "/", with: "_"), dir: dir) }
+            if !["nodetails", "beta", "close", "run", "reload", "appearance", "closemenu", "closeupdate", "key", "state", "menubar", "menu-pick", "close-window", "windows", "reopen"].contains(verb) { counter += 1; capture(name: String(format: "%02d-", counter) + s.replacingOccurrences(of: ":", with: "-").replacingOccurrences(of: "/", with: "_"), dir: dir) }
         }
         if ProcessInfo.processInfo.environment["AM_SNAPSHOT_QUIT"] != nil { NSApp.terminate(nil) }
     }
@@ -104,8 +118,65 @@ enum SnapshotDriver {
         var code: UInt16 { switch self { case .return: 36; case .escape: 53; case .tab: 48 } }
     }
 
+    /// Prints the menu as built, then opens it just long enough to draw its own window into a PNG.
+    static func captureMenu(_ bar: MenuBarController, device: String?, name: String, dir: String) {
+        bar.menuNeedsUpdate(bar.menu)
+        func dump(_ menu: NSMenu, _ indent: String) {
+            for i in menu.items {
+                print(indent + (i.isSeparatorItem ? "---" : i.title + (i.badge.map { " [\($0.stringValue ?? "")]" } ?? "") + (i.isEnabled ? "" : " (off)")))
+                if let sub = i.submenu { dump(sub, indent + "    ") }
+            }
+        }
+        print("MENU icon=\(bar.item.button?.toolTip ?? "")")
+        dump(bar.menu, "  ")
+        if let icon = bar.item.button?.image { writeSwatch(icon, "\(dir)/\(name)-icon.png") }
+        var menu = bar.menu
+        // A submenu only opens on its own once it is detached; the next rebuild puts it back.
+        if let device, let row = bar.menu.items.first(where: { $0.title == device }), let sub = row.submenu {
+            row.submenu = nil
+            menu = sub
+        }
+        let before = Set(NSApp.windows.map(\.windowNumber))
+        nonisolated(unsafe) let shown = menu
+        let timer = Timer(timeInterval: 0.8, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                for w in NSApp.windows where w.isVisible && !before.contains(w.windowNumber) {
+                    captureOnScreen(w, "\(dir)/\(name).png")
+                }
+                shown.cancelTracking()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        let screen = NSScreen.main?.visibleFrame ?? .zero
+        menu.popUp(positioning: nil, at: NSPoint(x: screen.midX, y: screen.midY), in: nil)
+    }
+
+    /// A menu draws its rows outside its view, so it takes a picture of the window on screen. macOS asks for the
+    /// Screen Recording permission for this; only this app's own window is read.
+    static func captureOnScreen(_ w: NSWindow, _ path: String) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-o", "-l\(w.windowNumber)", path]
+        try? p.run()
+        p.waitUntilExit()
+    }
+
+    /// The system hosts the status item's window, so the icon is drawn from its image: black on white, 8 times its size.
+    static func writeSwatch(_ icon: NSImage, _ path: String) {
+        let size = NSSize(width: 192, height: 192)
+        let out = NSImage(size: size, flipped: false) { rect in
+            NSColor.white.setFill()
+            rect.fill()
+            icon.draw(in: rect.insetBy(dx: 24, dy: 24))
+            return true
+        }
+        guard let tiff = out.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return }
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+
     static func capture(name: String, dir: String) {
-        guard let w = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }), let v = w.contentView else { return }
+        // The status item has a visible window of its own, which cannot become main.
+        guard let w = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain && $0.sheetParent == nil }), let v = w.contentView else { return }
         write(v, "\(dir)/\(name).png")
         if let sheet = w.sheets.first, let sv = sheet.contentView { write(sv, "\(dir)/\(name)-sheet.png") }
     }
