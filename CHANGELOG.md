@@ -14,9 +14,12 @@ All notable changes to this project are documented here. The format follows
 - A new Pixel gets its frame. When the SDK has none in `skins`, the app downloads it from Google's repository
   (`android.googlesource.com`) and checks each file first. If the download fails, the device is created without a frame
   and the app says so.
+- The menu bar menu offers a new version of the app (**Update SDK Manager to …**) and opens the update dialog, also when
+  the window is closed. The dot on the menu bar icon covers it too.
 
 ### Fixed
 
+- Closing the window while the update dialog is open no longer stops the hourly check for a new version.
 - Check for a newer Android CLI once an hour while the app runs in the menu bar, not only at launch, so the out-of-date
   notice appears without a restart. The notice also goes away after you update the CLI in a terminal.
 - Holding Return in **New device** no longer accepts the SDK licenses in the dialog that opens next. The main button of

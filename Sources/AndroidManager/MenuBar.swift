@@ -17,15 +17,18 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         item.menu = menu
-        watch = model.$installed.combineLatest(model.$available)
-            .sink { [weak self] installed, available in self?.mark(Catalog.updates(available: available, installed: installed).count) }
+        watch = model.$installed.combineLatest(model.$available, model.$availableUpdate)
+            .sink { [weak self] installed, available, app in
+                self?.mark(MenuBarUpdates(sdk: Catalog.updates(available: available, installed: installed).count, app: app))
+            }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         let env = model.env
         let avds = AVDScanner.list(env: env, running: RunningDetector.currentNow(), withSizes: false)
         let updates = Catalog.updates(available: model.available, installed: SDKScanner.installed(sdk: env.sdk, withSizes: false))
-        mark(updates.count)
+        let news = MenuBarUpdates(sdk: updates.count, app: model.availableUpdate)
+        mark(news)
         menu.removeAllItems()
 
         if let op = model.operation {
@@ -60,12 +63,18 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
-        if !updates.isEmpty {
-            let row = ClosureItem(updates.count == 1 ? "1 SDK update available…" : "\(updates.count) SDK updates available…") { [weak self] in
+        if let title = news.sdkTitle {
+            let row = ClosureItem(title) { [weak self] in
                 self?.model.tab = updates.contains { Catalog.tab(of: $0.path) == .tools } ? .tools : .platforms
                 self?.model.showWindow()
             }
             if let date = model.availableDate { row.toolTip = "From the package list loaded \(AMFormat.date(date))" }
+            menu.addItem(row)
+        }
+        if let title = news.appTitle {
+            let row = ClosureItem(title) { [weak self] in self?.model.showUpdateDialog() }
+            // The window holds one dialog at a time: over an open one, Return and Escape would answer both.
+            row.isEnabled = model.operation == nil && model.deviceForm == nil
             menu.addItem(row)
         }
         menu.addItem(ClosureItem("Open SDK Manager") { [weak self] in self?.model.showWindow() })
@@ -89,11 +98,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         return i
     }
 
-    private func mark(_ updates: Int) {
-        item.button?.image = Self.icon(marked: updates > 0)
-        let label = updates == 0 ? "SDK Manager" : "SDK Manager, SDK updates available"
-        item.button?.toolTip = label
-        item.button?.setAccessibilityLabel(label)
+    private func mark(_ updates: MenuBarUpdates) {
+        item.button?.image = Self.icon(marked: updates.marked)
+        item.button?.toolTip = updates.iconLabel
+        item.button?.setAccessibilityLabel(updates.iconLabel)
     }
 
     /// The Android robot's head, as a template image so the menu bar tints it; a dot in the corner means updates.

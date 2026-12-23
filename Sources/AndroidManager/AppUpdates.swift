@@ -41,6 +41,13 @@ extension AppModel {
         }
     }
 
+    /// For the menu bar, which stays reachable while the window is closed or has one of its own menus open.
+    func showUpdateDialog() {
+        menu.close()
+        updateDialog = true
+        showWindow()
+    }
+
     func openReleasePage() {
         if let u = availableUpdate, let url = URL(string: u.url) { NSWorkspace.shared.open(url) }
     }

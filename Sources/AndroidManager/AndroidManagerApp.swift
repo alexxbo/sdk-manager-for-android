@@ -69,5 +69,10 @@ private struct MainWindow: View {
                     NSApp.activate(ignoringOtherApps: true)
                 }
             }
+            // The app lives on in the menu bar, and an open update dialog holds back its hourly check for a newer version.
+            // Not onDisappear: SwiftUI keeps the view of a closed Window scene and does not call it.
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { n in
+                if (n.object as? NSWindow)?.canBecomeMain == true { model.updateDialog = false }
+            }
     }
 }

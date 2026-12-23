@@ -42,7 +42,8 @@
 - **Android CLI check.** The app tells you when the CLI that runs is out of date, and updates it on your click. This
   happens after `brew upgrade` too: Homebrew's `android` starts the copy in `~/.android/bin`, which stays as it was.
 - **Menu bar.** Start, cold boot, start headless (needs Android CLI 1.1) or stop a device without opening the window.
-  The icon gets a dot when the last loaded package list holds an update for something you have installed.
+  The icon gets a dot when the last loaded package list holds an update for something you have installed, or when a new
+  version of the app is out.
 - **Disk cleanup.** See how much space packages, devices, `~/.android` caches and Gradle versions take, and
   [find what none of your devices or projects use](#find-what-you-can-remove) so you can remove it. After
   **Check projects**, the Disk tab also offers to install the platforms, build-tools and NDKs your projects name and the
@@ -133,8 +134,9 @@ Creating a Pixel whose frame the SDK lacks downloads it from `android.googlesour
 The version is at the bottom of the navigation rail. At launch and while it runs, also with the window closed, the app
 asks GitHub for the list of releases once an hour (one request to `api.github.com`, no sign-in; the request carries the
 app version, and GitHub sees your IP address, as for any web request). A request that fails is repeated after about five
-minutes. When a newer version exists, an **Update** item appears above the version. A pre-release install is offered
-pre-releases, a stable install only stable releases.
+minutes. When a newer version exists, an **Update** item appears above the version, and **Update SDK Manager to
+&lt;version&gt;…** in the menu bar menu; both open the same dialog. A pre-release install is offered pre-releases, a stable
+install only stable releases.
 
 - Installed with Homebrew: **Update and restart** runs `brew update` and `brew upgrade --cask alexxbo/tap/sdk-manager-for-android`,
   clears the quarantine mark from the new copy so macOS does not ask for **Open Anyway** again, and opens the new version.

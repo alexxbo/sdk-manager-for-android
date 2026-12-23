@@ -113,7 +113,7 @@ enum SnapshotDriver {
             }
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             if ["key", "state", "slow", "run", "close", "menu-pick", "close-window"].contains(verb) || verb.hasPrefix("confirm") {
-                print("STATE after \(s): operation=\(m.operation?.title ?? "none") phase=\(m.phase) menuOpen=\(m.menu.presented != nil)")
+                print("STATE after \(s): operation=\(m.operation?.title ?? "none") phase=\(m.phase) menuOpen=\(m.menu.presented != nil) updateDialog=\(m.updateDialog)")
             }
             if !["nodetails", "beta", "close", "run", "reload", "appearance", "closemenu", "closeupdate", "key", "state", "menubar", "menu-pick", "close-window", "windows", "reopen"].contains(verb) { counter += 1; capture(name: String(format: "%02d-", counter) + s.replacingOccurrences(of: ":", with: "-").replacingOccurrences(of: "/", with: "_"), dir: dir) }
         }
