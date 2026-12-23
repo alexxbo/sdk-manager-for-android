@@ -177,4 +177,19 @@ final class JourneyTests: XCTestCase {
         for n in [first, second, copy] { try await act.delete(avd(env, n)) }
         XCTAssertEqual(Set(AVDScanner.list(env: env, running: [], withSizes: false).map(\.name)), before)
     }
+
+    /// The real CLI's own answer to what a device needs, on an SDK that has nothing: it must name the image without
+    /// downloading it, and leave the SDK and its licenses as they were. This breaks first if a CLI version changes its words.
+    func testTheRealCLINamesTheImageAndItsLicenseWithoutDownloading() async throws {
+        var env = try scratch()
+        env.sdk = env.supportDir.appendingPathComponent("empty-sdk-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: env.sdk, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: env.sdk) }
+        let d = try await DeviceActions(env: env).downloads(for: "small_phone", staging: DeviceStaging(supportDir: env.supportDir))
+        XCTAssertEqual(d.packages.filter { $0.path.hasPrefix("system-images/") }.count, 1, "\(d.packages.map(\.path))")
+        XCTAssertTrue(d.packages.contains { $0.path == "emulator" })
+        XCTAssertTrue(d.licenses.contains { $0.id == "android-sdk-license" })
+        XCTAssertGreaterThan(d.licenses.count, 1, "the image has a license of its own")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: env.sdk.path), [])
+    }
 }

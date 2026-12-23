@@ -13,7 +13,23 @@ public struct SDKLicense: Identifiable, Equatable, Sendable {
 /// protocol buffers with no published schema: field numbers below are read from CLI 1.1's file, and anything that does
 /// not decode gives nil rather than a guess.
 public struct LicenseIndex: Sendable {
-    struct Package: Sendable { let path: String, version: String, license: String }
+    struct Package: Sendable {
+        let path: String, title: String, version: String, license: String
+        /// Download size in bytes by the archive's SHA-1, one archive for each operating system and processor.
+        let archives: [String: Int64]
+
+        /// The least of a package.xml that makes the CLI take the package for installed at this version.
+        var installedXML: String {
+            let n = version.split(separator: "-")[0].split(separator: ".")
+            return """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <ns2:repository xmlns:ns2="http://schemas.android.com/repository/android/common/02" xmlns:ns5="http://schemas.android.com/repository/android/generic/02" \
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><localPackage path="\(path.replacingOccurrences(of: "/", with: ";"))">\
+            <type-details xsi:type="ns5:genericDetailsType"/><revision><major>\(n[0])</major><minor>\(n[1])</minor><micro>\(n[2])</micro></revision>\
+            <display-name>\(path)</display-name></localPackage></ns2:repository>
+            """
+        }
+    }
     let packages: [Package]
     let texts: [String: String]
 
@@ -32,13 +48,24 @@ public struct LicenseIndex: Sendable {
             for entry in Wire.fields(repository.bytes) ?? [] {
                 guard let f = Wire.fields(entry.bytes) else { return nil }
                 if entry.number == 1, let path = f.string(2), let license = f.string(5) {
-                    packages.append(Package(path: path, version: version(f.first { $0.number == 3 }?.bytes), license: license))
+                    packages.append(Package(path: path, title: f.string(4) ?? path, version: version(f.first { $0.number == 3 }?.bytes),
+                                            license: license, archives: archives(f)))
                 } else if entry.number == 2, let id = f.string(1), let text = f.string(2) {
                     texts[id] = normalized(text)
                 }
             }
         }
         return texts.isEmpty ? nil : LicenseIndex(packages: packages, texts: texts)
+    }
+
+    private static func archives(_ package: [Wire]) -> [String: Int64] {
+        var out: [String: Int64] = [:]
+        for a in package where a.number == 8 {
+            guard let file = Wire.fields(a.bytes)?.first(where: { $0.number == 1 }).flatMap({ Wire.fields($0.bytes) }),
+                  let sha1 = file.string(2) else { continue }
+            out[sha1] = file.first { $0.number == 1 }.map { Int64(clamping: $0.value) }
+        }
+        return out
     }
 
     private static func version(_ revision: ArraySlice<UInt8>?) -> String {
@@ -55,6 +82,15 @@ public struct LicenseIndex: Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    func package(archive sha1: String) -> Package? { packages.first { $0.archives[sha1] != nil } }
+
+    /// The licenses an install records besides its own: the CLI also accepts the license of each package already in the
+    /// SDK, if the index lists its exact revision.
+    func licenses(ofInstalled installed: [InstalledPackage]) -> Set<String> {
+        let have = Set(installed.map { $0.path + "@" + $0.version })
+        return Set(packages.filter { have.contains($0.path + "@" + $0.version) }.map(\.license))
+    }
+
     /// The licenses these packages need and the SDK has not recorded, each once. A revised text has a new hash,
     /// so it is shown again.
     public func unaccepted(for wanted: [(path: String, version: String)], sdk: URL) -> [SDKLicense] {
@@ -65,7 +101,11 @@ public struct LicenseIndex: Sendable {
             let sameVersion = samePath.filter { VersionOrder.compare($0.version, w.version) == .orderedSame }
             ids.formUnion((sameVersion.isEmpty ? samePath : sameVersion).map(\.license))
         }
-        return ids.sorted().compactMap { id in
+        return unaccepted(ids, sdk: sdk)
+    }
+
+    func unaccepted(_ ids: Set<String>, sdk: URL) -> [SDKLicense] {
+        ids.sorted().compactMap { id in
             guard let text = texts[id] else { return nil }
             let hash = Insecure.SHA1.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
             let recorded = (try? String(contentsOf: sdk.appendingPathComponent("licenses/" + id), encoding: .utf8)) ?? ""

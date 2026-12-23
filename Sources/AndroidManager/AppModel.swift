@@ -73,6 +73,7 @@ final class AppModel: ObservableObject {
     @Published var availableUpdate: Release?
     @Published var updateDialog = false
     @Published var deviceForm: DeviceForm?
+    var deviceCheck: Task<Void, Never>?
     let menu = M3MenuState()
     /// Set by the main window; it keeps working after that window is closed.
     var showWindow: () -> Void = {}
@@ -85,7 +86,7 @@ final class AppModel: ObservableObject {
     /// The CLI is the only engine; without it SDK changes, the package list and device start/stop/delete cannot run.
     var cliMissing: Bool { !FileManager.default.isExecutableFile(atPath: env.androidBinary) }
     static let cliInstallCommand = "brew install --cask android-cli"
-    var busy: Bool { operation != nil || loadingList || scanning || measuring }
+    var busy: Bool { operation != nil || loadingList || scanning || measuring || deviceForm?.checking == true }
     var emulatorInstalled: Bool { DeviceActions(env: env).emulatorInstalled }
 
     init(env: AMEnvironment = .current()) {

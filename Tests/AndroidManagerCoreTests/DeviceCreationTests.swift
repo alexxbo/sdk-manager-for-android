@@ -71,4 +71,133 @@ final class DeviceCreationTests: XCTestCase {
         catch { XCTAssertEqual(error as? DeviceError, .running(name)) }
         XCTAssertEqual(AVDScanner.list(env: env, running: []).count, 1)
     }
+
+    // MARK: Licenses before a creation downloads anything
+
+    private static let image = "system-images/android-36/google_apis_playstore/arm64-v8a"
+
+    /// A stand-in for `android` that fails as CLI 1.1 does when it cannot store an archive: it asks for the emulator,
+    /// then the image, and makes the device once both have a package.xml. It logs the SDK it was given.
+    private func fakeCLI(_ env: inout AMEnvironment, failure: String? = nil) throws -> URL {
+        let root = env.sdk.deletingLastPathComponent()
+        let index = root.appendingPathComponent("index.bin"), log = root.appendingPathComponent("cli.log")
+        try fixtureData("license-index/repository.bin").write(to: index)
+        let script = """
+        #!/bin/sh
+        sdk="${2#--sdk=}"
+        echo "$sdk" >> "\(log.path)"
+        \(failure.map { "echo '\($0)'; exit 1" } ?? "")
+        mkdir -p "$sdk/.sdk/refs" "$sdk/.sdk/objects"
+        cp "\(index.path)" "$sdk/.sdk/objects/abc"; echo abc > "$sdk/.sdk/refs/remote"
+        need() {
+          [ -f "$sdk/$1/package.xml" ] && return
+          if ! touch "$sdk/.sdk/arch/$2.part" 2>/dev/null; then
+            echo "Failed to download package archive for $1: $sdk/.sdk/arch/$2.part"; exit 1
+          fi
+        }
+        need emulator 3ec739595d44092e835f006d806dd380bc8d6dd7
+        need \(Self.image) 5b91ef80a5eb60d7b7167528db259c2a12d20e9c
+        [ -e "$HOME/.android/avd/$5.ini" ] && { echo "error: AVD $5 already exists"; exit 1; }
+        mkdir -p "$HOME/.android/avd/$5.avd"
+        echo "path=$HOME/.android/avd/$5.avd" > "$HOME/.android/avd/$5.ini"
+        echo "AvdId=$5" > "$HOME/.android/avd/$5.avd/config.ini"
+        """
+        let cli = root.appendingPathComponent("android")
+        try Data(script.utf8).write(to: cli)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cli.path)
+        env.androidBinary = cli.path
+        return log
+    }
+
+    private func install(_ path: String, in env: AMEnvironment) throws {
+        let dir = env.sdk.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try fixture("real-sdk/emulator.package.xml").replacingOccurrences(of: "path=\"emulator\"", with: "path=\"\(path.replacingOccurrences(of: "/", with: ";"))\"")
+            .write(to: dir.appendingPathComponent("package.xml"), atomically: true, encoding: .utf8)
+    }
+
+    private func staged(_ env: AMEnvironment) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: env.supportDir.path)) ?? []).filter { $0.hasPrefix("staging-") }
+    }
+
+    func testEveryPackageAndLicenseIsKnownBeforeTheRealSDKIsTouched() async throws {
+        var env = try makeScratchEnv()
+        let log = try fakeCLI(&env)
+        let staging = try DeviceStaging(supportDir: env.supportDir)
+        let d = try await DeviceActions(env: env).downloads(for: "medium_phone", staging: staging)
+        XCTAssertEqual(d.packages.map(\.path), ["emulator", Self.image])
+        XCTAssertEqual(d.packages.map(\.version), ["37.3.10", "7.0.0"], "the archive names the revision: the index also has a canary emulator")
+        XCTAssertEqual(d.packages[0].sizeBytes, 420_629_851)
+        XCTAssertEqual(d.licenses.map(\.id), ["android-sdk-arm-dbt-license", "android-sdk-license"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: env.sdk.path), [], "the real SDK was written to")
+        XCTAssertFalse(try String(contentsOf: log, encoding: .utf8).contains(env.sdk.path + "\n"), "the CLI ran on the real SDK")
+    }
+
+    func testAnInstalledPackageOrAcceptedLicenseIsNotAskedAgain() async throws {
+        var env = try makeScratchEnv()
+        _ = try fakeCLI(&env)
+        try install("emulator", in: env)
+        let accepted = env.sdk.appendingPathComponent("licenses/android-sdk-license")
+        try FileManager.default.createDirectory(at: accepted.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "\n24333f8a63b6825ea9c5514f83c2829b004d1fee".write(to: accepted, atomically: true, encoding: .utf8)
+        let act = DeviceActions(env: env)
+        let first = try await act.downloads(for: "medium_phone", staging: DeviceStaging(supportDir: env.supportDir))
+        XCTAssertEqual(first.packages.map(\.path), [Self.image])
+        XCTAssertEqual(first.licenses.map(\.id), ["android-sdk-arm-dbt-license"])
+        try install(Self.image, in: env)
+        let second = try await act.downloads(for: "medium_phone", staging: DeviceStaging(supportDir: env.supportDir))
+        XCTAssertEqual(second.packages, [])
+        XCTAssertEqual(second.licenses, [])
+    }
+
+    /// Seen with CLI 1.1: installing the image also wrote the license of the emulator that was already there, but not
+    /// when that emulator was an older revision than the listed one.
+    func testTheLicenseOfAnInstalledPackageIsShownWhenTheInstallWouldAcceptIt() async throws {
+        for (version, expected) in [("37.3.10", ["android-sdk-arm-dbt-license", "android-sdk-license"]), ("35.1.1", ["android-sdk-arm-dbt-license"])] {
+            var env = try makeScratchEnv()
+            _ = try fakeCLI(&env)
+            let dir = env.sdk.appendingPathComponent("emulator")
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let p = LicenseIndex.Package(path: "emulator", title: "", version: version, license: "", archives: [:])
+            try p.installedXML.write(to: dir.appendingPathComponent("package.xml"), atomically: true, encoding: .utf8)
+            let d = try await DeviceActions(env: env).downloads(for: "medium_phone", staging: DeviceStaging(supportDir: env.supportDir))
+            XCTAssertEqual(d.licenses.map(\.id), expected, "emulator \(version)")
+        }
+    }
+
+    /// The check ends by making a device in the shared throwaway home, and the CLI refuses a taken name.
+    func testTheDeviceIsCreatedAfterTheCheckInTheSameHomeAndNothingStaysBehind() async throws {
+        var env = try makeScratchEnv()
+        _ = try fakeCLI(&env)
+        try install("emulator", in: env)
+        try install(Self.image, in: env)
+        let act = DeviceActions(env: env)
+        let staging = try DeviceStaging(supportDir: env.supportDir)
+        _ = try await act.downloads(for: "medium_phone", staging: staging)
+        let id = try await act.create(profile: "medium_phone", displayName: "Work phone", staging: staging)
+        XCTAssertEqual(AVDScanner.list(env: env, running: []).map(\.name), [id])
+        XCTAssertEqual(staged(env), [])
+    }
+
+    /// CLI 1.0 hides the path. The app must learn that it does not know, not that nothing is needed.
+    func testAnAnswerThatNamesNoArchiveIsAnError() async throws {
+        var env = try makeScratchEnv()
+        _ = try fakeCLI(&env, failure: "java.nio.file.AccessDeniedException: <elided>")
+        do {
+            _ = try await DeviceActions(env: env).downloads(for: "medium_phone", staging: DeviceStaging(supportDir: env.supportDir))
+            XCTFail("reported downloads it could not know")
+        } catch { XCTAssertEqual(error as? DeviceError, .failed("java.nio.file.AccessDeniedException: <elided>")) }
+    }
+
+    func testADroppedCheckLeavesNoFolderAndOldLeftoversAreSwept() throws {
+        let env = try makeScratchEnv()
+        let old = env.supportDir.appendingPathComponent("staging-old"), recent = env.supportDir.appendingPathComponent("staging-recent")
+        for u in [old, recent] { try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true) }
+        try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: -2 * 86_400)], ofItemAtPath: old.path)
+        var staging: DeviceStaging? = try DeviceStaging(supportDir: env.supportDir)
+        XCTAssertEqual(staged(env).count, 2, "yesterday's leftover goes, a folder another run may be using stays")
+        XCTAssertNotNil(staging)
+        staging = nil
+        XCTAssertEqual(staged(env), ["staging-recent"])
+    }
 }

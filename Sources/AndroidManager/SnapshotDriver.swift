@@ -50,7 +50,8 @@ enum SnapshotDriver {
             case "device-name": if let arg { m.deviceForm?.name = arg; m.deviceForm?.nameEdited = true }
             case "copy-device": if let a = avd(arg) { m.copyDevice(a) }
             case "submit-device": m.submitDeviceForm()
-            case "cancel-device": m.deviceForm = nil
+            case "wait-device-check": while m.deviceForm?.checking ?? false { try? await Task.sleep(nanoseconds: 300_000_000) }
+            case "cancel-device": m.cancelDeviceForm()
             case "mirror":
                 if let a = avd(arg), let s = m.connected.emulatorSerials[a.name] { m.mirror(serial: s, name: a.displayName) }
             case "install":
