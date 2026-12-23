@@ -228,6 +228,10 @@ extension AppModel {
             return
         }
         deviceForm = nil
+        let act = DeviceActions(env: env)
+        let needsFrame = device.skin != nil && act.frame(for: device) == nil
+        // AM_FRAMES_URL is a test hook; a file URL works. The checksums apply to it too.
+        let frameSource = ProcessInfo.processInfo.environment["AM_FRAMES_URL"].flatMap(URL.init(string:)) ?? DeviceFrames.source
         let changes = missing.map {
             PlannedChange(kind: .install, entry: CatalogEntry(path: $0.path, version: $0.version, title: $0.description, channel: .stable, installed: nil))
         }
@@ -236,7 +240,7 @@ extension AppModel {
             title: "Create \(name)", verb: shown.isEmpty ? "Create device" : "Accept and create",
             items: missing.map { p in
                 OperationItem(name: p.description, detail: "Download · \(p.path) · \(p.version)", size: downloads?.packages.first { $0.path == p.path }?.sizeBytes)
-            },
+            } + (needsFrame ? [OperationItem(name: "\(device.name) frame", detail: "Download · android.googlesource.com", size: device.frameBytes)] : []),
             note: downloads == nil ? "The license texts could not be read; the Android CLI accepts a package's license when it installs it." : nil,
             danger: false, licenses: shown, option: nil
         ) { log, _ in
@@ -245,8 +249,19 @@ extension AppModel {
                 if case .failed(let m) = bad.1 { throw OperationFailure(m) }
                 throw OperationFailure("Cancelled. No device was created.")
             }
+            var frameError: String?
+            if needsFrame, !Task.isCancelled {
+                log("Downloading the \(device.name) frame from android.googlesource.com")
+                do { try await act.downloadFrame(device, from: frameSource) }
+                // A device works without its frame, so a failed download does not stop the creation.
+                catch {
+                    frameError = error.localizedDescription
+                    log("The frame was not downloaded: \(error.localizedDescription)")
+                }
+            }
             if Task.isCancelled { throw OperationFailure("Cancelled. No device was created.") }
-            _ = try DeviceActions(env: env).create(device, image: image.path, displayName: name)
+            _ = try act.create(device, image: image.path, displayName: name)
+            if let frameError { return "Created \(name) without a frame, because it could not be downloaded. \(frameError)" }
             return "Created \(name)."
         }
         if downloads != nil, shown.isEmpty { startNow(op) } else { begin(op) }

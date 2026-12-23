@@ -10,7 +10,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "AndroidManagerCore"),
-        .executableTarget(name: "AndroidManager", dependencies: ["AndroidManagerCore"], resources: [.copy("Resources/Fonts")]),
+        .executableTarget(name: "AndroidManager", dependencies: ["AndroidManagerCore"],
+                          // build-app.sh puts the notice of the downloaded frames into the app.
+                          exclude: ["Resources/DeviceFrames"], resources: [.copy("Resources/Fonts")]),
         .testTarget(name: "AndroidManagerTests", dependencies: ["AndroidManager", "AndroidManagerCore"]),
         .testTarget(
             name: "AndroidManagerCoreTests",

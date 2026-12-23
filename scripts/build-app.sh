@@ -18,6 +18,7 @@ cp "$BIN/AndroidManager" "$APP/Contents/MacOS/AndroidManager"
 FONTS="$(find "$BIN" -maxdepth 4 -type d -name Fonts -path "*_AndroidManager.bundle*" | head -n 1)"
 [[ -n "$FONTS" ]] || { echo "Fonts resource folder not found under $BIN" >&2; exit 1; }
 cp -R "$FONTS" "$APP/Contents/Resources/Fonts"
+cp -R Sources/AndroidManager/Resources/DeviceFrames "$APP/Contents/Resources/DeviceFrames"
 # The icon is compiled from the layered SVG source in icon/AppIcon.icon. Only actool from Xcode 26 or later reads
 # .icon, so with an older Xcode the build goes on with the generic app icon instead of failing. actool can resolve a
 # relative path against a folder other than the current one, so every path it gets is absolute.

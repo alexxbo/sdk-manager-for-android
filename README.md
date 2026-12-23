@@ -28,9 +28,10 @@
 - **SDK Platforms and SDK Tools.** Install, update and remove packages from the Stable, Beta or Canary channel,
   with platforms and system images grouped by API level.
 - **Devices.** Create a Pixel or generic phone, tablet or foldable on the system image you choose, or a desktop device
-  from the Android CLI's profiles. A frame appears around the emulator when the SDK has that model's skin in
-  `skins`. Copy a device, start, cold boot or stop an emulator, wipe its data, delete its Quick Boot snapshot, delete it
-  or show it in Finder.
+  from the Android CLI's profiles. A Pixel gets its frame around the emulator: when the SDK has none in `skins`, the
+  app downloads it from Google's repository and checks each file against a checksum it carries. Without a connection
+  the device is created without a frame. Copy a device, start, cold boot or stop an emulator, wipe its data, delete its
+  Quick Boot snapshot, delete it or show it in Finder.
 - **Phones, mirroring and APKs.** Phones that adb sees are listed under the emulators. **Mirror** opens a phone's screen
   in Google's device hub window (a running emulator has **Mirror screen** in its More menu); this needs Android CLI 1.1.
   Drop an `.apk` file on a phone or a running emulator to install it; several files dropped together are installed as the
@@ -126,6 +127,7 @@ Each release has a `.sha256` file to check the download: `shasum -a 256 -c SDK-M
 
 At launch and once an hour while it runs, also with the window closed, the app reads the newest Android CLI version
 number from `dl.google.com`. When the CLI you run is older, a notice in the window offers to update it.
+Creating a Pixel whose frame the SDK lacks downloads it from `android.googlesource.com`.
 
 The version is at the bottom of the navigation rail. At launch and while it runs, also with the window closed, the app
 asks GitHub for the list of releases once an hour (one request to `api.github.com`, no sign-in; the request carries the
@@ -160,7 +162,8 @@ including the journey tests that use a real emulator in a scratch folder.
 ## License
 
 [MIT](LICENSE). The files in `Tests/AndroidManagerCoreTests/Fixtures/real-sdk` are Google's SDK package files, kept as
-test data under Google's terms.
+test data under Google's terms. The archives in `Tests/AndroidManagerCoreTests/Fixtures/device-art` are Google's
+device frames (see **Device frames** below).
 
 ## Credits
 
@@ -169,6 +172,12 @@ The app icon is drawn after the sample icon on Android's
 The Android robot is reproduced or modified from work created and shared by Google and used according to terms
 described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).
 Android is a trademark of Google LLC.
+
+### Device frames
+
+The Pixel frames the app downloads are Android Studio's device art, from
+[platform/tools/adt/idea](https://android.googlesource.com/platform/tools/adt/idea/+/48a8e307793de4fe65f374f42bb9546def546f82/artwork/resources/device-art-resources),
+under the Apache License 2.0 (`Sources/AndroidManager/Resources/DeviceFrames`). Pixel is a trademark of Google LLC.
 
 ### Fonts
 
