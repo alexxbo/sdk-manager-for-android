@@ -75,12 +75,12 @@ final class RunningCLICheckTests: XCTestCase {
         XCTAssertEqual(model.engineVersion, new)
     }
 
-    /// A public Wi-Fi answers every address with its own page until the person signs in.
+    /// The page is the start of what Google's download server sends with a 404.
     func testAnAnswerWithoutAVersionKeepsTheNotice() async throws {
         try install(old)
         try publish(new)
         await launchApp()
-        try "<html><head><title>Sign in to the network</title></head></html>".write(to: metadata, atomically: true, encoding: .utf8)
+        try "<!DOCTYPE html>\n<html lang=en>\n  <meta charset=utf-8>\n  <title>Error 404 (Not Found)!!1</title>\n".write(to: metadata, atomically: true, encoding: .utf8)
         await model.recheckCLI(now: launch.addingTimeInterval(60 * 60))
         XCTAssertEqual(model.outdatedCLI, OutdatedCLI(current: old, latest: new, shadowed: nil))
     }

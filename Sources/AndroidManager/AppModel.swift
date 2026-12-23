@@ -133,8 +133,8 @@ final class AppModel: ObservableObject {
         outdatedCLI = cliInfo.flatMap { CLIStatus.outdated($0, published: publishedCLI) }
     }
 
-    /// Any failure is silent: offline, the launcher's version is still compared. An answer without a version (the sign-in
-    /// page of a public Wi-Fi) is a failure too: it must not hide a notice the last check gave.
+    /// Any failure is silent: offline, the launcher's version is still compared. An answer without a version (a server's
+    /// error page) is a failure too: it must not hide a notice the last check gave.
     func checkLatestCLI(now: Date = Date()) async {
         guard cliInfo != nil else { return }
         // AM_CLI_METADATA_URL is a test hook; a file URL works.
