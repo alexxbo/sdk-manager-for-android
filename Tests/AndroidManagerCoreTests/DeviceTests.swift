@@ -14,6 +14,18 @@ final class DeviceTests: XCTestCase {
         XCTAssertFalse(avd.imageInstalled)
     }
 
+    /// Real config.ini after a start in emulator 37.3.10, which raised a 2 GB data partition to its minimum and saved the
+    /// whole file as `key = value`. The device then showed its folder name and "Image not installed".
+    func testAVDKeepsItsNameAndImageAfterTheEmulatorRewroteItsConfig() throws {
+        let env = try makeScratchEnv()
+        let image = env.sdk.appendingPathComponent("system-images/android-37.2/google_apis_playstore_ps16k/arm64-v8a")
+        try FileManager.default.createDirectory(at: image, withIntermediateDirectories: true)
+        let avd = try addAVD(env, name: "Work_Phone", files: [], config: "emulator_rewritten.config.ini")
+        XCTAssertEqual(avd.displayName, "Work phone")
+        XCTAssertEqual(avd.imageLabel, "android-37.2 · google_apis_playstore_ps16k · arm64-v8a")
+        XCTAssertTrue(avd.imageInstalled)
+    }
+
     /// Real `ps` line of a headless emulator started by the CLI, plus a stale lock file: only the process counts.
     func testRunningComesFromTheProcessTableNotTheLockFile() throws {
         let ps = """
