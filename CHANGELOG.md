@@ -19,6 +19,8 @@ All notable changes to this project are documented here. The format follows
 
 - Check for a newer Android CLI once an hour while the app runs in the menu bar, not only at launch, so the out-of-date
   notice appears without a restart. The notice also goes away after you update the CLI in a terminal.
+- Holding Return in **New device** no longer accepts the SDK licenses in the dialog that opens next. The main button of
+  every confirmation, such as **Delete device**, now takes a press of its own.
 
 ## [1.2.0] - 2026-12-23
 
