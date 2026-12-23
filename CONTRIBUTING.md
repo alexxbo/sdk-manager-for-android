@@ -49,4 +49,6 @@ points at a folder holding `home/` and `sdk/`. Rules for anything that touches t
 ## Licence and fixtures
 
 Contributions are under the [MIT licence](LICENSE). The files in `Tests/AndroidManagerCoreTests/Fixtures/real-sdk`
-are Google's SDK package files, kept as test data under Google's terms, not under this project's licence.
+are Google's SDK package files, kept as test data under Google's terms, not under this project's licence. The archives in
+`Fixtures/device-art` are Google's device frames, under the Apache License 2.0
+(`Sources/AndroidManager/Resources/DeviceFrames`).

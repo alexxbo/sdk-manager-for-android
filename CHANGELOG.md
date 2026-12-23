@@ -9,8 +9,11 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - **New device** offers Google's current phones, tablets and foldables, Pixel models among them, in tabs with each
-  screen's size and resolution, and lets you pick the system image. A device gets its model's frame when the SDK has it
-  in `skins`. It opens on Pixel 10; desktop profiles stay, on their own tab.
+  screen's size and resolution, and lets you pick the system image. It opens on Pixel 10; desktop profiles stay, on
+  their own tab.
+- A new Pixel gets its frame. When the SDK has none in `skins`, the app downloads it from Google's repository
+  (`android.googlesource.com`) and checks each file first. If the download fails, the device is created without a frame
+  and the app says so.
 
 ### Fixed
 

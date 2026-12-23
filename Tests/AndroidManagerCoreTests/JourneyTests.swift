@@ -32,6 +32,20 @@ final class JourneyTests: XCTestCase {
         XCTAssertNil(SDKScanner.installed(sdk: env.sdk).first { $0.path == pkg })
     }
 
+    /// Approved plan, frames=download: every Pixel's frame comes from Google's repository and matches the table.
+    func testEveryFrameInTheTableMatchesGooglesRepository() async throws {
+        var env = try scratch()
+        env.sdk = env.supportDir.appendingPathComponent("frames-sdk-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: env.sdk) }
+        let act = DeviceActions(env: env)
+        let pixels = DeviceModel.table.filter { $0.skin != nil }
+        XCTAssertEqual(pixels.count, 25)
+        for model in pixels {
+            try await act.downloadFrame(model)
+            XCTAssertNotNil(act.frame(for: model), model.id)
+        }
+    }
+
     /// The licenses listed before an install must be the ones the real CLI then records, with the license of a package
     /// that is already in the SDK. This breaks first if a CLI version accepts more or fewer of them.
     func testTheRealCLIRecordsTheLicensesShownBeforeAnInstall() async throws {

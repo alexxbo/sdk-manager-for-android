@@ -1,0 +1,12 @@
+Device frames
+
+When you create a device whose frame the Android SDK lacks, SDK Manager for Android downloads the frame into the SDK's
+"skins" folder. The frames are Android Studio's device art, by The Android Open Source Project:
+
+  https://android.googlesource.com/platform/tools/adt/idea
+  folder artwork/resources/device-art-resources
+  commit 48a8e307793de4fe65f374f42bb9546def546f82
+
+That repository publishes its source under the Apache License, Version 2.0 (LICENSE-Apache-2.0.txt in this folder).
+The license grants no trademark rights. Pixel and Android are trademarks of Google LLC. This app is not affiliated
+with Google.

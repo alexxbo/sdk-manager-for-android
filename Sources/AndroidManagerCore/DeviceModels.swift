@@ -18,6 +18,9 @@ public struct DeviceModel: Identifiable, Hashable, Sendable {
     public let minimumAPI: String
     /// The folder under `<sdk>/skins` that holds the frame.
     public let skin: String?
+    public let frameBytes: Int64
+    /// The frame's files, by their path in that folder, with their SHA-256. Empty for a device without a frame.
+    public let frameFiles: [String: String]
     /// The config.ini keys that differ from device to device.
     public let keys: [String: String]
 
@@ -31,7 +34,7 @@ public struct DeviceModel: Identifiable, Hashable, Sendable {
         let known: [String: (Double, Int, Int)] = ["small_desktop": (14, 1366, 768), "medium_desktop": (15, 3840, 2160), "large_desktop": (17, 1920, 1080)]
         let (diagonal, width, height) = known[id] ?? (0, 0, 0)
         let words = id.split(separator: "_").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
-        return DeviceModel(id: id, name: words, family: .desktop, diagonal: diagonal, width: width, height: height, minimumAPI: "", skin: nil, keys: [:])
+        return DeviceModel(id: id, name: words, family: .desktop, diagonal: diagonal, width: width, height: height, minimumAPI: "", skin: nil, frameBytes: 0, frameFiles: [:], keys: [:])
     }
 }
 
@@ -133,9 +136,7 @@ extension DeviceActions {
             throw DeviceError.failed("The system image \(image) is not installed.")
         }
         let id = try newIdentifier(displayName)
-        let skin = model.skin.map { env.sdk.appendingPathComponent("skins/\($0)") }
-            // A foldable's frame has no layout of its own: the emulator reads default/layout inside it.
-            .flatMap { dir in ["layout", "default/layout"].contains { fm.fileExists(atPath: dir.appendingPathComponent($0).path) } ? dir : nil }
+        let skin = frame(for: model)
         let dir = env.avdHome.appendingPathComponent(id + ".avd")
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         do {

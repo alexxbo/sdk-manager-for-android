@@ -98,8 +98,12 @@ struct DeviceFormDialog: View {
         guard let missing = DeviceActions.missingPackages(image: image, installed: m.installed, available: m.available) else {
             return "The package list does not offer everything this device needs. Refresh the list on the SDK Platforms tab."
         }
-        if missing.isEmpty { return "Nothing to download: this system image is installed." }
-        let names = missing.map { $0.path == image.path ? "this system image" : $0.path == "emulator" ? "the emulator" : $0.path }
+        let frame = device.skin != nil && DeviceActions(env: m.env).frame(for: device) == nil ? "the \(device.name) frame from android.googlesource.com" : nil
+        if missing.isEmpty {
+            guard let frame else { return "Nothing to download: this system image is installed." }
+            return "This system image is installed. Create downloads only \(frame)."
+        }
+        let names = missing.map { $0.path == image.path ? "this system image" : $0.path == "emulator" ? "the emulator" : $0.path } + [frame].compactMap { $0 }
         return "Create first downloads \(names.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))). A download can be a few GB. If it needs a license you have not accepted, you see the license first."
     }
 

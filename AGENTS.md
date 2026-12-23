@@ -3,7 +3,8 @@
 SDK Manager for Android is a native SwiftUI Mac app (macOS 14+, follows the light or dark appearance, English UI)
 that replaces the Android SDK Manager and the core of the Device Manager
 without an IDE. It drives Google's Android CLI (`android`, Homebrew) with
-`--no-metrics --sdk=<path>`. It has no downloader of its own and does not use `sdkmanager`.
+`--no-metrics --sdk=<path>`. Packages come only through the CLI, never
+`sdkmanager`; the one thing the app downloads into the SDK itself is a missing Pixel frame.
 
 ## Layout
 
@@ -20,6 +21,11 @@ without an IDE. It drives Google's Android CLI (`android`, Homebrew) with
   picks the steps, `AM_APPEARANCE` the theme, `AM_DEFAULTS_SUITE` a scratch defaults domain) under a scratch `HOME` reached through a neutral path such as a
   `/Users/Shared/demo` link, because the app shows the SDK and AVD paths. They are saved as 256-colour PNGs with
   rounded corners to keep the repository small.
+- Device frames: `DeviceFrames.swift` downloads a missing frame into `<sdk>/skins` from Google's repository at the commit
+  `DeviceTable.swift` names, checked against the table's SHA-256, never into a folder that exists.
+  `Resources/DeviceFrames` holds its license notice, which `build-app.sh` copies into the app.
+  `AM_FRAMES_URL=<url>` (a `file://` folder of `<skin>.tar.gz` works) replaces the source; a release build keeps it,
+  and the checksums apply to it too.
 - `scripts/build-app.sh` — builds `SDK Manager for Android.app`: universal, whole bundle ad-hoc signed; `VERSION` and `BUILD` inputs
   (default `0.0.0-dev`). `scripts/make-dmg.sh` packs it into `dist/` as an ULFO DMG with a `.sha256`.
 - `.github/workflows` — `ci.yml` (build, tests, DMG artifact) and `release.yml` (a `v*` tag publishes a GitHub release,
@@ -95,7 +101,8 @@ written only when `<sdk>/skins/<skin>` holds a `layout`, or `default/layout` for
 
 `DeviceTable.swift` is generated: `JAVA_HOME=<JDK 17> scripts/device-table.py <sdk>` asks `avdmanager` from
 cmdline-tools 24.0 for each model (the SDK needs `cmdline-tools/latest`, `emulator` and one system image). Change the
-model list in the script, not in the table.
+model list in the script, not in the table. The script also downloads each frame archive at `FRAMES_COMMIT` and writes
+its checksums into the table.
 
 On the API 37.2 image the status bar clock sits under the frame's rounded corner of a Pixel 9, on a device made by
 `avdmanager --skin` too: the image places it there.
