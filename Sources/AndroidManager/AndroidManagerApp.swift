@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // After reload: the check waits on the network (up to 15 s), the package and device lists must not.
             await model.checkLatestCLI()
             await model.checkForUpdate()
+            Task { await model.keepCheckingForUpdate() }
             if let dir = ProcessInfo.processInfo.environment["AM_SNAPSHOT_DIR"] { await SnapshotDriver.run(model: model, menuBar: menuBar, dir: dir) }
         }
     }
