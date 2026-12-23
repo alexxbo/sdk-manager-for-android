@@ -19,6 +19,8 @@ public struct LicenseIndex: Sendable {
         let path: String, title: String, version: String, license: String
         /// Download size in bytes by the archive's SHA-1, one archive for each operating system and processor.
         let archives: [String: Int64]
+        /// The size of the archive this Mac downloads.
+        var hostSize: Int64? = nil
 
         /// The least of a package.xml that makes the CLI take the package for installed at this version.
         var installedXML: String {
@@ -51,7 +53,7 @@ public struct LicenseIndex: Sendable {
                 guard let f = Wire.fields(entry.bytes) else { return nil }
                 if entry.number == 1, let path = f.string(2), let license = f.string(5) {
                     packages.append(Package(path: path, title: f.string(4) ?? path, version: version(f.first { $0.number == 3 }?.bytes),
-                                            license: license, archives: archives(f)))
+                                            license: license, archives: archives(f), hostSize: hostSize(f)))
                 } else if entry.number == 2, let id = f.string(1), let text = f.string(2) {
                     texts[id] = normalized(text)
                 }
@@ -60,15 +62,16 @@ public struct LicenseIndex: Sendable {
         return texts.isEmpty ? nil : LicenseIndex(packages: packages, texts: texts)
     }
 
-    /// What an install of these packages accepts. Nil when the index does not know one of them, so that no install runs
-    /// with a license unseen.
-    public func unaccepted(installing wanted: [ListedPackage], installed: [InstalledPackage], sdk: URL) -> [SDKLicense]? {
-        var ids = Set<String>()
+    /// What an install of these packages downloads, and the licenses it accepts. Nil when the index does not know one of
+    /// them, so that no install runs with a license unseen.
+    public func downloads(installing wanted: [ListedPackage], installed: [InstalledPackage], sdk: URL) -> DeviceDownloads? {
+        var found: [DeviceDownloads.Package] = [], ids = Set<String>()
         for w in wanted {
             guard let p = packages.first(where: { $0.path == w.path && VersionOrder.compare($0.version, w.version) == .orderedSame }) else { return nil }
+            found.append(DeviceDownloads.Package(path: w.path, title: w.description, version: w.version, sizeBytes: p.hostSize))
             ids.insert(p.license)
         }
-        return unaccepted(ids, installed: installed, sdk: sdk)
+        return DeviceDownloads(packages: found, licenses: unaccepted(ids, installed: installed, sdk: sdk))
     }
 
     private static func archives(_ package: [Wire]) -> [String: Int64] {
@@ -79,6 +82,24 @@ public struct LicenseIndex: Sendable {
             out[sha1] = file.first { $0.number == 1 }.map { Int64(clamping: $0.value) }
         }
         return out
+    }
+
+    /// An archive names its operating system (field 2, 2 is macOS) and processor (field 3, 2 is x86-64, 3 is arm64),
+    /// and leaves out what it does not depend on: a system image has neither.
+    private static func hostSize(_ package: [Wire]) -> Int64? {
+        #if arch(arm64)
+        let processor: UInt64 = 3
+        #else
+        let processor: UInt64 = 2
+        #endif
+        for a in package where a.number == 8 {
+            guard let fields = Wire.fields(a.bytes),
+                  fields.first(where: { $0.number == 2 }).map({ $0.value == 2 }) ?? true,
+                  fields.first(where: { $0.number == 3 }).map({ $0.value == processor }) ?? true,
+                  let file = fields.first(where: { $0.number == 1 }).flatMap({ Wire.fields($0.bytes) }) else { continue }
+            return file.first { $0.number == 1 }.map { Int64(clamping: $0.value) }
+        }
+        return nil
     }
 
     private static func version(_ revision: ArraySlice<UInt8>?) -> String {

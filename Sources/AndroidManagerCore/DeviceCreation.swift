@@ -73,6 +73,7 @@ public struct DeviceDownloads: Sendable {
     }
     public let packages: [Package]
     public let licenses: [SDKLicense]
+    public static let nothing = DeviceDownloads(packages: [], licenses: [])
 }
 
 /// A throwaway home for `emulator create`, deleted after the creation or with its last reference. The check for
@@ -149,7 +150,7 @@ extension DeviceActions {
             try fm.createDirectory(at: xml.deletingLastPathComponent(), withIntermediateDirectories: true)
             try p.installedXML.write(to: xml, atomically: true, encoding: .utf8)
         }
-        guard let index, !needed.isEmpty else { return DeviceDownloads(packages: [], licenses: []) }
+        guard let index, !needed.isEmpty else { return .nothing }
         return DeviceDownloads(packages: needed, licenses: index.unaccepted(licenses, installed: installed, sdk: env.sdk))
     }
 

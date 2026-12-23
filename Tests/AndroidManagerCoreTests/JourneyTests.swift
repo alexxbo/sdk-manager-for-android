@@ -207,6 +207,9 @@ final class JourneyTests: XCTestCase {
         let model = try XCTUnwrap(DeviceModel.table.first { $0.id == "pixel_10" })
         let image = try XCTUnwrap(SystemImage.options(for: model, installed: SDKScanner.installed(sdk: env.sdk, withSizes: false), available: []).first)
         let id = try act.create(model, image: image.path, displayName: "Journey Pixel")
+        let config = IniFile.parse(try String(contentsOf: env.avdHome.appendingPathComponent("\(id).avd/config.ini"), encoding: .utf8))
+        XCTAssertEqual(config["skin.name"], "pixel_10")
+        XCTAssertEqual(config["skin.path"], env.sdk.appendingPathComponent("skins/pixel_10").path)
         let adb = env.sdk.appendingPathComponent("platform-tools/adb").path
         do {
             try await act.start(avd(env, id), cold: true, headless: true)

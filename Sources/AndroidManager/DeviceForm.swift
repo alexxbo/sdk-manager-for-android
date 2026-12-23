@@ -86,11 +86,12 @@ struct DeviceFormDialog: View {
         if let a = copySource {
             return "Copies the whole device folder, about \(DiskSize.format(a.sizeBytes)), including its apps and data. The copy starts with a cold boot, and the original is not changed."
         }
+        if form.family == .desktop, form.loadingDesktops { return "Loading the desktop profiles…" }
+        if form.loadingImages { return "Loading the package list…" }
         guard let device = form.device else { return "" }
         if device.family == .desktop {
             return "The Android CLI picks the system image and downloads it, and the emulator package, when they are not installed yet. A download can be a few GB. If it needs a license you have not accepted, you see the license first."
         }
-        if form.loadingImages { return "Loading the package list…" }
         guard let image = m.deviceImage else {
             return "No system image for \(device.name) is installed or listed. It needs API \(device.minimumAPI) or newer. Refresh the list on the SDK Platforms tab."
         }

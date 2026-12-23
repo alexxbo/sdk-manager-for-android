@@ -144,8 +144,10 @@ extension AppModel {
         guard let f = deviceForm, !DeviceNaming.identifier(for: f.trimmedName).isEmpty else { return false }
         if case .copy = f.kind { return true }
         guard let d = f.device else { return false }
+        // The app is busy while the package list loads, and a submit would do nothing.
+        guard !f.loadingImages else { return false }
         if d.family == .desktop { return true }
-        guard !f.loadingImages, let image = deviceImage else { return false }
+        guard let image = deviceImage else { return false }
         return DeviceActions.missingPackages(image: image, installed: installed, available: available) != nil
     }
 
@@ -208,17 +210,17 @@ extension AppModel {
         let env = self.env
         let present = await Task.detached { SDKScanner.installed(sdk: env.sdk, withSizes: false) }.value
         var missing = DeviceActions.missingPackages(image: image, installed: present, available: available)
-        func licensesToShow() -> [SDKLicense]? {
-            guard let missing, !missing.isEmpty else { return [] }
-            return LicenseIndex.load(sdk: env.sdk)?.unaccepted(installing: missing, installed: present, sdk: env.sdk)
+        func downloadsToShow() -> DeviceDownloads? {
+            guard let missing, !missing.isEmpty else { return .nothing }
+            return LicenseIndex.load(sdk: env.sdk)?.downloads(installing: missing, installed: present, sdk: env.sdk)
         }
-        var licenses = licensesToShow()
+        var downloads = downloadsToShow()
         // A newly chosen SDK folder has no license index, or an older one than the cached list: listing writes it.
-        if licenses == nil {
+        if downloads == nil {
             loadingList = true
             await loadList()
             missing = DeviceActions.missingPackages(image: image, installed: present, available: available)
-            licenses = licensesToShow()
+            downloads = downloadsToShow()
         }
         guard !Task.isCancelled else { return }
         guard let missing else {
@@ -229,11 +231,13 @@ extension AppModel {
         let changes = missing.map {
             PlannedChange(kind: .install, entry: CatalogEntry(path: $0.path, version: $0.version, title: $0.description, channel: .stable, installed: nil))
         }
-        let shown = licenses ?? []
+        let shown = downloads?.licenses ?? []
         let op = Operation(
             title: "Create \(name)", verb: shown.isEmpty ? "Create device" : "Accept and create",
-            items: missing.map { OperationItem(name: $0.description, detail: "Download · \($0.path) · \($0.version)", size: nil) },
-            note: licenses == nil ? "The license texts could not be read; the Android CLI accepts a package's license when it installs it." : nil,
+            items: missing.map { p in
+                OperationItem(name: p.description, detail: "Download · \(p.path) · \(p.version)", size: downloads?.packages.first { $0.path == p.path }?.sizeBytes)
+            },
+            note: downloads == nil ? "The license texts could not be read; the Android CLI accepts a package's license when it installs it." : nil,
             danger: false, licenses: shown, option: nil
         ) { log, _ in
             let results = await ChangeRunner.run(changes, env: env, onLine: log)
@@ -245,7 +249,7 @@ extension AppModel {
             _ = try DeviceActions(env: env).create(device, image: image.path, displayName: name)
             return "Created \(name)."
         }
-        if licenses != nil, shown.isEmpty { startNow(op) } else { begin(op) }
+        if downloads != nil, shown.isEmpty { startNow(op) } else { begin(op) }
     }
 
     func showInFinder(_ a: AVD) { NSWorkspace.shared.activateFileViewerSelecting([a.directory]) }
