@@ -45,8 +45,15 @@ enum SnapshotDriver {
             case "confirm-cli-update": m.updateCLI()
             case "confirm-missing": m.installMissing(); await waitOperation()
             case "close": m.closeOperation()
-            case "new-device": m.newDevice(); while m.deviceForm?.loadingProfiles ?? false { try? await Task.sleep(nanoseconds: 300_000_000) }
-            case "profile": if let arg { m.chooseProfile(arg) }
+            case "new-device":
+                m.newDevice()
+                while m.deviceForm.map({ $0.loadingDesktops || $0.loadingImages }) ?? false { try? await Task.sleep(nanoseconds: 300_000_000) }
+            case "profile":
+                if let d = (DeviceModel.table + (m.deviceForm?.desktops ?? [])).first(where: { $0.id == arg }) { m.chooseDevice(d) }
+            case "family": if let arg, let f = DeviceModel.Family(rawValue: arg) { m.chooseFamily(f) }
+            // "images" opens the System image list; "image:<package path>" picks from it.
+            case "images": m.deviceForm?.pickingImage = true
+            case "image": m.deviceForm?.imageChoice = arg; m.deviceForm?.pickingImage = false
             case "device-name": if let arg { m.deviceForm?.name.edit(arg) }
             case "copy-device": if let a = avd(arg) { m.copyDevice(a) }
             case "submit-device": m.submitDeviceForm()
@@ -180,6 +187,8 @@ enum SnapshotDriver {
         guard let w = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain && $0.sheetParent == nil }), let v = w.contentView else { return }
         write(v, "\(dir)/\(name).png")
         if let sheet = w.sheets.first, let sv = sheet.contentView { write(sv, "\(dir)/\(name)-sheet.png") }
+        // A popover is a window of its own.
+        if let popover = NSApp.windows.first(where: { $0.isVisible && $0.parent == w }), let pv = popover.contentView { write(pv, "\(dir)/\(name)-popover.png") }
     }
 
     static func write(_ v: NSView, _ path: String) {

@@ -199,6 +199,40 @@ final class JourneyTests: XCTestCase {
         XCTAssertEqual(Set(AVDScanner.list(env: env, running: [], withSizes: false).map(\.name)), before)
     }
 
+    /// The user's ask: a Pixel chosen in the form is a device that starts. The scratch SDK needs the emulator,
+    /// platform-tools, a Google Play image of API 36.1 or newer and skins/pixel_10.
+    func testCreateAndBootAPixel() async throws {
+        let env = try scratch()
+        let act = DeviceActions(env: env)
+        let model = try XCTUnwrap(DeviceModel.table.first { $0.id == "pixel_10" })
+        let image = try XCTUnwrap(SystemImage.options(for: model, installed: SDKScanner.installed(sdk: env.sdk, withSizes: false), available: []).first)
+        let id = try act.create(model, image: image.path, displayName: "Journey Pixel")
+        let config = IniFile.parse(try String(contentsOf: env.avdHome.appendingPathComponent("\(id).avd/config.ini"), encoding: .utf8))
+        XCTAssertEqual(config["skin.name"], "pixel_10")
+        XCTAssertEqual(config["skin.path"], env.sdk.appendingPathComponent("skins/pixel_10").path)
+        let adb = env.sdk.appendingPathComponent("platform-tools/adb").path
+        do {
+            try await act.start(avd(env, id), cold: true, headless: true)
+            let serial = try await act.connectedDevices().emulatorSerials[id]
+            let s = try XCTUnwrap(serial)
+            func shell(_ command: [String]) async -> String {
+                await Runner.run(adb, ["-s", s, "shell"] + command, environment: env.childEnvironment).output.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            let size = await shell(["wm", "size"]), density = await shell(["wm", "density"]), booted = await shell(["getprop", "sys.boot_completed"])
+            let store = await shell(["pm", "path", "com.android.vending"])
+            XCTAssertEqual(booted, "1")
+            XCTAssertEqual(size, "Physical size: 1080x2424")
+            XCTAssertEqual(density, "Physical density: 420")
+            XCTAssertTrue(store.hasPrefix("package:"), "Google Play is on the device: \(store)")
+        } catch {
+            XCTFail("\(error.localizedDescription)")
+        }
+        if await RunningDetector.current().contains(id) { try await act.stop(avd(env, id)) }
+        try await Task.sleep(nanoseconds: 3_000_000_000)
+        try await act.delete(avd(env, id))
+        XCTAssertFalse(AVDScanner.list(env: env, running: [], withSizes: false).contains { $0.name == id })
+    }
+
     /// The real CLI's own answer to what a device needs, on an SDK that has nothing: it must name the image without
     /// downloading it, and leave the SDK and its licenses as they were. This breaks first if a CLI version changes its words.
     func testTheRealCLINamesTheImageAndItsLicenseWithoutDownloading() async throws {

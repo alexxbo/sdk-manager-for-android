@@ -74,6 +74,31 @@ final class LicenseTests: XCTestCase {
         XCTAssertEqual(try index().unaccepted(for: run, sdk: env.sdk).map(\.id), ["android-sdk-license"])
     }
 
+    /// An install of a new device's packages also accepts the licenses of the packages already there, so those are shown
+    /// too, and a package the index does not know is reported instead of installed with its license unseen.
+    func testAnInstallShowsEveryLicenseItWouldAccept() throws {
+        let env = try makeScratchEnv()
+        let i = try index()
+        let platform = ListedPackage(path: "platforms/android-36", version: "2", description: "")
+        let image = InstalledPackage(path: "system-images/android-36/google_apis_playstore/arm64-v8a", displayName: "", version: "7.0.0",
+                                     obsolete: false, directory: "", sizeBytes: 0)
+        XCTAssertEqual(i.downloads(installing: [platform], installed: [image], sdk: env.sdk)?.licenses.map(\.id), ["android-sdk-arm-dbt-license", "android-sdk-license"])
+        XCTAssertNil(i.downloads(installing: [ListedPackage(path: "platforms/android-99", version: "1", description: "")], installed: [], sdk: env.sdk))
+    }
+
+    /// New device names the size of each download before anything is fetched. The emulator
+    /// has one archive for each Mac processor; a system image has one for all.
+    func testADownloadHasTheSizeOfThisMacsArchive() throws {
+        let env = try makeScratchEnv()
+        let wanted = [ListedPackage(path: "emulator", version: "37.3.10", description: ""), ListedPackage(path: Self.image, version: "7.0.0", description: "")]
+        #if arch(arm64)
+        let emulator: Int64 = 420_629_851
+        #else
+        let emulator: Int64 = 487_638_528
+        #endif
+        XCTAssertEqual(try index().downloads(installing: wanted, installed: [], sdk: env.sdk)?.packages.map(\.sizeBytes), [emulator, 1_886_527_965])
+    }
+
     func testATruncatedIndexIsUnreadableRatherThanGuessed() throws {
         let data = try fixtureData("license-index/repository.bin")
         XCTAssertNil(LicenseIndex.parse(data.prefix(data.count / 2)))

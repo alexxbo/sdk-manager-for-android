@@ -168,7 +168,7 @@ final class AppModel: ObservableObject {
         Task { await loadList() }
     }
 
-    private func loadList() async {
+    func loadList() async {
         loadingList = true
         statusMessage = nil
         let env = self.env

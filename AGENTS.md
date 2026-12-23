@@ -87,13 +87,25 @@ permission. `menu-pick:<device>/<title>` or `menu-pick:<title>` performs an item
 
 ## Create and copy devices
 
-The Devices tab runs `android emulator create <profile>`. The CLI names the device after the profile, refuses a taken
+The app writes phones, tablets and foldables itself (`DeviceModels.swift`), because the CLI offers no Pixel profile and
+cannot choose the image: `config.ini` is the CLI's `medium_phone` file plus the model's device keys and the chosen
+image's `source.properties`, then the `.ini`. Missing packages go through `android sdk install` first. `skin.*` keys are
+written only when `<sdk>/skins/<skin>` holds a `layout`, or `default/layout` for a foldable.
+
+`DeviceTable.swift` is generated: `JAVA_HOME=<JDK 17> scripts/device-table.py <sdk>` asks `avdmanager` from
+cmdline-tools 24.0 for each model (the SDK needs `cmdline-tools/latest`, `emulator` and one system image). Change the
+model list in the script, not in the table.
+
+On the API 37.2 image the status bar clock sits under the frame's rounded corner of a Pixel 9, on a device made by
+`avdmanager --skin` too: the image places it there.
+
+Desktop profiles go through `android emulator create <profile>`. The CLI names the device after the profile, refuses a taken
 name and cannot choose the system image (it picks and downloads one, such as android-36.1 `google_apis_playstore` for
 `small_phone` and android-35 `google_apis_playstore_tablet` for `medium_tablet`). So the app runs it with `HOME` set to a
 throwaway folder, then moves the device into the real AVD home under the typed name: the folder, the `.ini` (`path`,
 `path.rel`), `AvdId` and `avd.ini.displayname` in `config.ini`.
 
-Creation downloads what is missing (`platform-tools`, `emulator`, the image) and accepts the licenses, and the image for
+That command downloads what is missing (`platform-tools`, `emulator`, the image) and accepts the licenses, and the image for
 a profile follows no rule the app could repeat. So the app first runs the same command against a stand-in SDK in the
 throwaway folder: only the `package.xml` files of the installed packages, and a read-only `.sdk/arch`. The CLI then stops
 with `Failed to download package archive for <package>: …/.sdk/arch/<sha1>.part` before it fetches anything; the index
@@ -102,8 +114,9 @@ until it succeeds. CLI 1.0 hides that path (`<elided>`); the app then says that 
 `testTheRealCLINamesTheImageAndItsLicenseWithoutDownloading` checks these words against the real CLI.
 
 Copy clones the folder without `hardware-qemu.ini` and the
-lock files, and needs the source stopped. The `new-device`, `profile:<id>`, `device-name:<text>`, `copy-device:<name>`,
-`submit-device`, `wait-device-check` and `cancel-device` AM_SHOTS steps drive the forms.
+lock files, and needs the source stopped. The `new-device`, `family:<name>`, `profile:<id>`, `images`, `image:<package path>`, `device-name:<text>`,
+`copy-device:<name>`, `submit-device`, `wait-device-check` and `cancel-device` AM_SHOTS steps drive the forms; `images`
+also saves the open list as a `-popover` picture.
 
 ## Recipe: create a device with a system image you choose
 
