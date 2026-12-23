@@ -114,6 +114,10 @@ struct LicenseList: View {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     ForEach(licenses) { l in
                         Text(l.id).font(M3Type.mono(13)).foregroundStyle(M3.primary).accessibilityAddTraits(.isHeader)
+                        if l.installedOnly {
+                            Text("Needed by a package that is already in the SDK. The Android CLI accepts it in the same run.")
+                                .font(M3Type.bodySmall).foregroundStyle(M3.onSurfaceVariant).fixedSize(horizontal: false, vertical: true)
+                        }
                         ForEach(Array(l.text.split(separator: "\n").enumerated()), id: \.offset) { _, p in
                             Text(String(p)).font(M3Type.bodySmall).foregroundStyle(M3.onSurface)
                                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)

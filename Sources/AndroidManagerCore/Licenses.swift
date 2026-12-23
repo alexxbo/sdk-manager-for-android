@@ -5,6 +5,8 @@ public struct SDKLicense: Identifiable, Equatable, Sendable {
     public let id: String
     /// The text as it is hashed: wrapped lines joined into paragraphs.
     public let text: String
+    /// Only packages already in the SDK need it, so nothing else in the dialog explains why it is listed.
+    public let installedOnly: Bool
 }
 
 /// The license of every package in the repository, read from the Android CLI's own copy of the index in `<sdk>/.sdk`.
@@ -84,32 +86,35 @@ public struct LicenseIndex: Sendable {
 
     func package(archive sha1: String) -> Package? { packages.first { $0.archives[sha1] != nil } }
 
-    /// The licenses an install records besides its own: the CLI also accepts the license of each package already in the
-    /// SDK, if the index lists its exact revision.
-    func licenses(ofInstalled installed: [InstalledPackage]) -> Set<String> {
-        let have = Set(installed.map { $0.path + "@" + $0.version })
-        return Set(packages.filter { have.contains($0.path + "@" + $0.version) }.map(\.license))
-    }
-
-    /// The licenses these packages need and the SDK has not recorded, each once. A revised text has a new hash,
-    /// so it is shown again.
-    public func unaccepted(for wanted: [(path: String, version: String)], sdk: URL) -> [SDKLicense] {
+    /// The licenses that applying these changes accepts and the SDK has not recorded, each once. A revised text has a
+    /// new hash, so it is shown again. The SDK is read here and not taken from the caller: its list can be out of date.
+    public func unaccepted(for changes: [PlannedChange], sdk: URL) -> [SDKLicense] {
+        let adding = changes.filter { $0.kind != .remove }
+        // `sdk remove` accepts nothing.
+        guard !adding.isEmpty else { return [] }
         var ids = Set<String>()
-        for w in wanted {
-            let samePath = packages.filter { $0.path == w.path }
+        for e in adding.map(\.entry) {
+            let samePath = packages.filter { $0.path == e.path }
             // One path can carry a stable and a preview revision under different licenses.
-            let sameVersion = samePath.filter { VersionOrder.compare($0.version, w.version) == .orderedSame }
+            let sameVersion = samePath.filter { VersionOrder.compare($0.version, e.updateTo ?? e.version) == .orderedSame }
             ids.formUnion((sameVersion.isEmpty ? samePath : sameVersion).map(\.license))
         }
-        return unaccepted(ids, sdk: sdk)
+        // Removals run first, so the installs after them no longer find those packages.
+        let removed = Set(changes.filter { $0.kind == .remove }.map(\.entry.path))
+        return unaccepted(ids, installed: SDKScanner.installed(sdk: sdk, withSizes: false).filter { !removed.contains($0.path) }, sdk: sdk)
     }
 
-    func unaccepted(_ ids: Set<String>, sdk: URL) -> [SDKLicense] {
-        ids.sorted().compactMap { id in
+    /// An install or update also accepts the license of each package already in the SDK, if the index lists its exact
+    /// revision.
+    func unaccepted(_ ids: Set<String>, installed: [InstalledPackage], sdk: URL) -> [SDKLicense] {
+        let have = Set(installed.map { $0.path + "@" + $0.version })
+        let others = Set(packages.filter { have.contains($0.path + "@" + $0.version) }.map(\.license)).subtracting(ids)
+        return ids.union(others).sorted().compactMap { id in
             guard let text = texts[id] else { return nil }
             let hash = Insecure.SHA1.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
             let recorded = (try? String(contentsOf: sdk.appendingPathComponent("licenses/" + id), encoding: .utf8)) ?? ""
-            return recorded.split(whereSeparator: \.isWhitespace).contains(Substring(hash)) ? nil : SDKLicense(id: id, text: text)
+            return recorded.split(whereSeparator: \.isWhitespace).contains(Substring(hash)) ? nil
+                : SDKLicense(id: id, text: text, installedOnly: others.contains(id))
         }
     }
 }
