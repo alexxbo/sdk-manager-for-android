@@ -61,8 +61,8 @@ Build and test: `swift build`, `swift test --skip JourneyTests`.
 - The CLI accepts licenses silently on install, so the confirm dialog is the only place a person sees them. The texts
   and each package's license id come from the CLI's protocol-buffer index, `<sdk>/.sdk/objects/<refs/remote>`, which
   `sdk list` writes. A license is accepted when `licenses/<id>` holds the SHA-1 of its text with wrapped lines joined
-  and runs of spaces collapsed. Device creation lets the CLI pick a system image, so it shows no license. The AM_SHOTS
-  steps `confirm-missing` and `confirm-cli-update` open the two new confirm dialogs.
+  and runs of spaces collapsed. An install also accepts the license of each package already in the SDK whose exact
+  revision the index lists. The AM_SHOTS steps `confirm-missing` and `confirm-cli-update` open the two new confirm dialogs.
 - `AM_ANDROID_BINARY=<path>` replaces the CLI lookup (to show the missing-CLI banner without touching the install).
 - Never call `android sdk update` without a package: it updates everything.
 - Running AVDs are detected from the process table, not from `multiinstance.lock` (it stays after exit).
@@ -79,9 +79,19 @@ The Devices tab runs `android emulator create <profile>`. The CLI names the devi
 name and cannot choose the system image (it picks and downloads one, such as android-36.1 `google_apis_playstore` for
 `small_phone` and android-35 `google_apis_playstore_tablet` for `medium_tablet`). So the app runs it with `HOME` set to a
 throwaway folder, then moves the device into the real AVD home under the typed name: the folder, the `.ini` (`path`,
-`path.rel`), `AvdId` and `avd.ini.displayname` in `config.ini`. Copy clones the folder without `hardware-qemu.ini` and the
+`path.rel`), `AvdId` and `avd.ini.displayname` in `config.ini`.
+
+Creation downloads what is missing (`platform-tools`, `emulator`, the image) and accepts the licenses, and the image for
+a profile follows no rule the app could repeat. So the app first runs the same command against a stand-in SDK in the
+throwaway folder: only the `package.xml` files of the installed packages, and a read-only `.sdk/arch`. The CLI then stops
+with `Failed to download package archive for <package>: …/.sdk/arch/<sha1>.part` before it fetches anything; the index
+maps the SHA-1 to the package, its size and its license. The app marks that package installed and runs the command again
+until it succeeds. CLI 1.0 hides that path (`<elided>`); the app then says that it cannot show the licenses.
+`testTheRealCLINamesTheImageAndItsLicenseWithoutDownloading` checks these words against the real CLI.
+
+Copy clones the folder without `hardware-qemu.ini` and the
 lock files, and needs the source stopped. The `new-device`, `profile:<id>`, `device-name:<text>`, `copy-device:<name>`,
-`submit-device` and `cancel-device` AM_SHOTS steps drive the forms.
+`submit-device`, `wait-device-check` and `cancel-device` AM_SHOTS steps drive the forms.
 
 ## Recipe: create a device with a system image you choose
 

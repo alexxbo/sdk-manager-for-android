@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows
 - Show a notice when the Android CLI that runs is out of date, including a copy in `~/.android/bin` that stays behind the
   Homebrew install, with a button that runs `android update`.
 - Show the text of each SDK license you have not accepted before an install.
+- **New device** checks what the Android CLI will download for the profile. If a license is not accepted yet, the app
+  lists the packages with their sizes and shows the license before anything is downloaded.
 - Offer to install the platforms, build-tools and NDKs that your projects name and the SDK lacks.
 - Check for a new app version at launch at most once an hour instead of once a day, so the **Update** item appears sooner
   after a release.

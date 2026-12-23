@@ -26,7 +26,7 @@ struct OperationDialog: View {
             case "Start": return .play
             case "Stop": return .stop
             case "Delete snapshot": return .deleteSweep
-            case "Create device": return .add
+            case "Create device", "Accept and create": return .add
             case "Copy device": return .contentCopy
             case "Update", "Update and restart": return .upgrade
             default: return .download
@@ -67,7 +67,7 @@ struct OperationDialog: View {
                 let known = op.items.compactMap(\.size).reduce(0, +)
                 if known > 0 { Text("Total: \(DiskSize.format(known))").font(M3Type.titleSmall).foregroundStyle(M3.onSurface) }
             }
-            if !op.licenses.isEmpty { LicenseList(licenses: op.licenses) }
+            if !op.licenses.isEmpty { LicenseList(licenses: op.licenses, verb: op.verb) }
             if let n = op.note { Text(n).font(M3Type.bodyMedium).foregroundStyle(M3.onSurfaceVariant).fixedSize(horizontal: false, vertical: true) }
             if let o = op.option { Toggle(o.label, isOn: $m.optionOn).toggleStyle(M3SwitchStyle()) }
             HStack(spacing: 8) {
@@ -103,11 +103,12 @@ struct OperationDialog: View {
 
 struct LicenseList: View {
     let licenses: [SDKLicense]
+    let verb: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(licenses.count == 1 ? "You have not accepted this license yet. Accept and apply accepts it."
-                                     : "You have not accepted these \(licenses.count) licenses yet. Accept and apply accepts them.")
+            Text(licenses.count == 1 ? "You have not accepted this license yet. \(verb) accepts it."
+                                     : "You have not accepted these \(licenses.count) licenses yet. \(verb) accepts them.")
                 .font(M3Type.titleSmall).foregroundStyle(M3.onSurface).fixedSize(horizontal: false, vertical: true)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {

@@ -34,7 +34,7 @@
   Drop an `.apk` file on a phone or a running emulator to install it; several files dropped together are installed as the
   split APKs of one app. Listing and installing use the SDK's Platform-Tools.
 - **Licenses before you install.** When a package needs an SDK license you have not accepted, the confirm dialog shows
-  its text first.
+  its text first. Creating a device does the same for the system image and tools that it downloads.
 - **Android CLI check.** The app tells you when the CLI that runs is out of date, and updates it on your click. This
   happens after `brew upgrade` too: Homebrew's `android` starts the copy in `~/.android/bin`, which stays as it was.
 - **Disk cleanup.** See how much space packages, devices, `~/.android` caches and Gradle versions take, and

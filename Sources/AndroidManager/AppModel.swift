@@ -71,6 +71,7 @@ final class AppModel: ObservableObject {
     @Published var availableUpdate: Release?
     @Published var updateDialog = false
     @Published var deviceForm: DeviceForm?
+    var deviceCheck: Task<Void, Never>?
     let menu = M3MenuState()
     /// AM_DEFAULTS_SUITE points a screenshot run at a scratch defaults domain: a scratch HOME does not redirect UserDefaults.
     private let defaults = ProcessInfo.processInfo.environment["AM_DEFAULTS_SUITE"].flatMap { UserDefaults(suiteName: $0) } ?? .standard
@@ -81,7 +82,7 @@ final class AppModel: ObservableObject {
     /// The CLI is the only engine; without it SDK changes, the package list and device start/stop/delete cannot run.
     var cliMissing: Bool { !FileManager.default.isExecutableFile(atPath: env.androidBinary) }
     static let cliInstallCommand = "brew install --cask android-cli"
-    var busy: Bool { operation != nil || loadingList || scanning || measuring }
+    var busy: Bool { operation != nil || loadingList || scanning || measuring || deviceForm?.checking == true }
     var emulatorInstalled: Bool { DeviceActions(env: env).emulatorInstalled }
 
     init(env: AMEnvironment = .current()) {

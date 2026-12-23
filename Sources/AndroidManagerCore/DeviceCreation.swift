@@ -51,6 +51,44 @@ public enum AVDFiles {
     static let notCopied: Set<String> = ["hardware-qemu.ini", "multiinstance.lock", "hardware-qemu.ini.lock", "read-snapshot.txt"]
 }
 
+/// The packages a new device needs and the SDK lacks, and the licenses their install accepts that the person has not.
+public struct DeviceDownloads: Sendable {
+    public struct Package: Sendable, Equatable {
+        public let path: String, title: String, version: String
+        public let sizeBytes: Int64?
+    }
+    public let packages: [Package]
+    public let licenses: [SDKLicense]
+}
+
+/// A throwaway home for `emulator create`, deleted after the creation or with its last reference. The check for
+/// licenses and the creation share one: Homebrew's launcher downloads the CLI into every new home, so a second home
+/// would cost that again and could bring another CLI version, which may pick another image.
+public final class DeviceStaging: Sendable {
+    let root: URL
+    var sdk: URL { root.appendingPathComponent("sdk") }
+
+    public init(supportDir: URL) throws {
+        let fm = FileManager.default
+        // A quit while the license dialog waits leaves the folder behind, about 260 MB of CLI.
+        for old in (try? fm.contentsOfDirectory(at: supportDir, includingPropertiesForKeys: [.creationDateKey])) ?? [] where old.lastPathComponent.hasPrefix("staging-") {
+            if let made = try? old.resourceValues(forKeys: [.creationDateKey]).creationDate, made < Date(timeIntervalSinceNow: -86_400) { try? fm.removeItem(at: old) }
+        }
+        root = supportDir.appendingPathComponent("staging-\(UUID().uuidString)")
+        try fm.createDirectory(at: root.appendingPathComponent("home/.android/avd"), withIntermediateDirectories: true)
+    }
+
+    deinit { remove() }
+
+    func remove() { try? FileManager.default.removeItem(at: root) }
+
+    func environment(_ env: AMEnvironment) -> AMEnvironment {
+        var e = env
+        e.home = root.appendingPathComponent("home").path
+        return e
+    }
+}
+
 extension DeviceActions {
     public func profiles() async throws -> [String] {
         let r = await cli(["emulator", "create", "--list-profiles"])
@@ -59,23 +97,66 @@ extension DeviceActions {
         return list
     }
 
+    /// Everything `emulator create` would download for this profile. The CLI has no option for that and picks the image
+    /// by a table of its own, so it runs against a stand-in SDK whose archive folder is read-only: it stops at each
+    /// package it needs and names the archive, before it fetches a byte. That package is then marked installed and the
+    /// CLI runs again, until it makes the device. The real SDK is only read.
+    public func downloads(for profile: String, staging: DeviceStaging) async throws -> DeviceDownloads {
+        let fm = FileManager.default
+        try? fm.removeItem(at: staging.sdk)
+        try fm.createDirectory(at: staging.sdk.appendingPathComponent(".sdk"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: staging.sdk.appendingPathComponent(".sdk/arch"), withIntermediateDirectories: false, attributes: [.posixPermissions: 0o555])
+        let installed = SDKScanner.installed(sdk: env.sdk, withSizes: false)
+        for p in installed {
+            let dir = staging.sdk.appendingPathComponent(p.path)
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            // Two folders can hold the same package; the first one is enough to count it as installed.
+            try? fm.copyItem(at: URL(fileURLWithPath: p.directory).appendingPathComponent("package.xml"), to: dir.appendingPathComponent("package.xml"))
+        }
+        var dryEnv = staging.environment(env)
+        dryEnv.sdk = staging.sdk
+        var needed: [DeviceDownloads.Package] = []
+        var licenses = Set<String>()
+        var index: LicenseIndex?
+        while true {
+            let r = await Runner.run(env.androidBinary, dryEnv.androidArgs(["emulator", "create", profile]), environment: dryEnv.childEnvironment)
+            if r.cancelled { throw CancellationError() }
+            // The run that finds nothing missing makes a device, whose name the real run needs free.
+            try fm.removeItem(at: dryEnv.avdHome)
+            try fm.createDirectory(at: dryEnv.avdHome, withIntermediateDirectories: true)
+            if r.exitCode == 0 { break }
+            index = index ?? LicenseIndex.load(sdk: staging.sdk)
+            guard let archive = Self.blockedArchive(r.output), let p = index?.package(archive: archive), !needed.contains(where: { $0.path == p.path }) else {
+                throw DeviceError.failed(lastLine(r.output))
+            }
+            needed.append(DeviceDownloads.Package(path: p.path, title: p.title, version: p.version, sizeBytes: p.archives[archive]))
+            licenses.insert(p.license)
+            let xml = staging.sdk.appendingPathComponent(p.path + "/package.xml")
+            try fm.createDirectory(at: xml.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try p.installedXML.write(to: xml, atomically: true, encoding: .utf8)
+        }
+        guard let index, !needed.isEmpty else { return DeviceDownloads(packages: [], licenses: []) }
+        return DeviceDownloads(packages: needed, licenses: index.unaccepted(licenses.union(index.licenses(ofInstalled: installed)), sdk: env.sdk))
+    }
+
+    /// The SHA-1 in "Failed to download package archive for <package>: <sdk>/.sdk/arch/<sha1>.part". It names one
+    /// revision, which the package path alone does not: the emulator's stable and canary licenses differ.
+    static func blockedArchive(_ output: String) -> String? {
+        output.range(of: "(?<=/\\.sdk/arch/)[0-9a-f]{40}(?=\\.part)", options: .regularExpression).map { String(output[$0]) }
+    }
+
     /// The CLI names a new device after its profile and refuses a name already taken, and offers no way to choose
     /// another. So it runs in a throwaway home where the profile name is always free, and the device it makes is
     /// moved into the real AVD home under the name the person typed. Returns the new device's name.
-    public func create(profile: String, displayName: String, onLine: @escaping @Sendable (String) -> Void = { _ in }) async throws -> String {
+    public func create(profile: String, displayName: String, staging: DeviceStaging? = nil, onLine: @escaping @Sendable (String) -> Void = { _ in }) async throws -> String {
         let fm = FileManager.default
         let id = try newIdentifier(displayName)
-        let staging = env.supportDir.appendingPathComponent("staging-\(UUID().uuidString)")
-        let stagingHome = staging.appendingPathComponent("home")
-        try fm.createDirectory(at: stagingHome.appendingPathComponent(".android/avd"), withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: staging) }
-        var childEnv = env.childEnvironment
-        childEnv["HOME"] = stagingHome.path
-        let r = await Runner.run(env.androidBinary, env.androidArgs(["emulator", "create", profile]), environment: childEnv, onLine: onLine)
+        let staging = try staging ?? DeviceStaging(supportDir: env.supportDir)
+        defer { staging.remove() }
+        let stagingEnv = staging.environment(env)
+        let r = await Runner.run(env.androidBinary, env.androidArgs(["emulator", "create", profile]), environment: stagingEnv.childEnvironment, onLine: onLine)
         if r.cancelled { throw CancellationError() }
         if r.exitCode != 0 { throw DeviceError.failed(lastLine(r.output)) }
-        var stagingEnv = env
-        stagingEnv.home = stagingHome.path
         guard let made = AVDScanner.list(env: stagingEnv, running: [], withSizes: false).first else {
             throw DeviceError.failed("The CLI reported success but made no device.")
         }
@@ -84,7 +165,7 @@ extension DeviceActions {
         try fm.createDirectory(at: env.avdHome, withIntermediateDirectories: true)
         try fm.moveItem(at: made.directory, to: dir)
         do {
-            let ini = try String(contentsOf: stagingHome.appendingPathComponent(".android/avd/\(made.name).ini"), encoding: .utf8)
+            let ini = try String(contentsOf: stagingEnv.avdHome.appendingPathComponent("\(made.name).ini"), encoding: .utf8)
             let config = try String(contentsOf: dir.appendingPathComponent("config.ini"), encoding: .utf8)
             try write(id: id, directory: dir, ini: ini, config: config, displayName: displayName)
         } catch {

@@ -115,24 +115,48 @@ extension AppModel {
         deviceForm = DeviceForm(kind: .copy(a), name: "\(a.displayName) copy")
     }
 
-    func submitDeviceForm() {
-        guard let f = deviceForm, f.valid else { return }
+    func cancelDeviceForm() {
+        deviceCheck?.cancel()
+        deviceCheck = nil
         deviceForm = nil
-        let env = self.env
-        let name = f.trimmedName
+    }
+
+    func submitDeviceForm() {
+        guard let f = deviceForm, f.valid, !busy, !cliMissing else { return }
         switch f.kind {
         case .create:
-            startNow(Operation(title: "Create \(name)", verb: "Create device", items: [], note: nil, danger: false, option: nil) { log, _ in
-                do { _ = try await DeviceActions(env: env).create(profile: f.profile, displayName: name, onLine: log) }
-                catch is CancellationError { throw OperationFailure("Cancelled. No device was created.") }
-                return "Created \(name)."
-            })
+            deviceForm?.checking = true
+            deviceCheck = Task { await checkThenCreate(profile: f.profile, name: f.trimmedName) }
         case .copy(let a):
+            deviceForm = nil
+            let env = self.env
+            let name = f.trimmedName
             startNow(Operation(title: "Copy \(a.displayName)", verb: "Copy device", items: [], note: nil, danger: false, option: nil) { log, _ in
                 _ = try await DeviceActions(env: env).copy(a, displayName: name, onLine: log)
                 return "Copied \(a.displayName) to \(name)."
             })
         }
+    }
+
+    private func checkThenCreate(profile: String, name: String) async {
+        let env = self.env
+        let staging = try? DeviceStaging(supportDir: env.supportDir)
+        var downloads: DeviceDownloads?
+        if let staging { downloads = try? await DeviceActions(env: env).downloads(for: profile, staging: staging) }
+        guard !Task.isCancelled else { return }
+        deviceForm = nil
+        let known = downloads != nil, licenses = downloads?.licenses ?? []
+        let op = Operation(
+            title: "Create \(name)", verb: licenses.isEmpty ? "Create device" : "Accept and create",
+            items: (downloads?.packages ?? []).map { OperationItem(name: $0.title, detail: "Download · \($0.path) · \($0.version)", size: $0.sizeBytes) },
+            note: known ? nil : "The app could not find out which packages the Android CLI will download for this profile, so it cannot show their licenses. The CLI accepts the license of each package it downloads.",
+            danger: false, licenses: licenses, option: nil
+        ) { log, _ in
+            do { _ = try await DeviceActions(env: env).create(profile: profile, displayName: name, staging: staging, onLine: log) }
+            catch is CancellationError { throw OperationFailure("Cancelled. No device was created.") }
+            return "Created \(name)."
+        }
+        if known, licenses.isEmpty { startNow(op) } else { begin(op) }
     }
 
     func showInFinder(_ a: AVD) { NSWorkspace.shared.activateFileViewerSelecting([a.directory]) }
