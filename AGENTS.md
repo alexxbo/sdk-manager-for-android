@@ -12,7 +12,7 @@ without an IDE. It drives Google's Android CLI (`android`, Homebrew) with
 - `Sources/AndroidManager` — SwiftUI app. `M3/` holds the Material Design 3 scheme (dynamic light/dark colours), fonts,
   custom shapes, controls and in-window menu and dialog overlays; `Resources/Fonts` the bundled TTFs, which
   `build-app.sh` copies to `Contents/Resources/Fonts`.
-- `Tests/AndroidManagerTests` — tests of `AppModel`, for behaviour that only the app's own state shows.
+- `Tests/AndroidManagerTests` — tests of `AppModel` and the menu bar menu, for behaviour that only the app's own state shows.
 - `Tests/AndroidManagerCoreTests` — unit tests on real CLI output, `package.xml` and AVD ini files.
   `ConfirmDialogTests` opens the app's confirm dialog in a window and sends it keys.
   `JourneyTests` run the real CLI and emulator and only when `AM_SCRATCH_ROOT` points at a scratch folder

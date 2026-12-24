@@ -48,4 +48,29 @@ final class MenuBarTests: XCTestCase {
         XCTAssertEqual(Catalog.updates(available: [], installed: [installed("platform-tools", "35.0.0")]), [])
         XCTAssertEqual(Catalog.updates(available: list, installed: [installed("platform-tools", "35.0.0", obsolete: true)]), [])
     }
+
+    /// Intent: someone who never opens the window learns about a new app version from the menu bar.
+    /// The releases are GitHub's real answer, whose newest one is v1.0.0-alpha.2.
+    private func menuBar(running version: String, sdkUpdates: Int = 0) throws -> MenuBarUpdates {
+        let releases = try XCTUnwrap(UpdateCheck.parse(fixtureData("github/releases.json")))
+        return MenuBarUpdates(sdk: sdkUpdates, app: UpdateCheck.newest(above: try XCTUnwrap(SemVer(version)), in: releases))
+    }
+
+    func testANewerAppVersionIsOfferedByNumberAndMarksTheIconWithoutAnySDKUpdate() throws {
+        let m = try menuBar(running: "1.0.0-alpha.1")
+        XCTAssertEqual(m.appTitle, "Update SDK Manager to 1.0.0-alpha.2…")
+        XCTAssertNil(m.sdkTitle)
+        XCTAssertTrue(m.marked)
+        XCTAssertEqual(m.iconLabel, "SDK Manager, version 1.0.0-alpha.2 available")
+    }
+
+    func testTheNewestAppVersionIsNotOfferedAnUpdateAndLeavesTheMarkToTheSDK() throws {
+        let quiet = try menuBar(running: "1.0.0-alpha.2")
+        XCTAssertNil(quiet.appTitle)
+        XCTAssertFalse(quiet.marked)
+        XCTAssertEqual(quiet.iconLabel, "SDK Manager")
+        let sdkOnly = try menuBar(running: "1.0.0-alpha.2", sdkUpdates: 1)
+        XCTAssertTrue(sdkOnly.marked)
+        XCTAssertEqual(sdkOnly.iconLabel, "SDK Manager, SDK updates available")
+    }
 }
