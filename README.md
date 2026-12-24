@@ -86,7 +86,7 @@ All features:
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/devices-dark.png" alt="Devices tab in dark mode: a running Pixel 10 emulator with its Stop button, a stopped Pixel 9 with its Start button, and the New device button at the bottom right"></td>
+    <td width="50%"><img src="docs/images/devices-dark.png" alt="Devices tab in dark mode: a running Pixel 10 emulator with its Stop button, a stopped Pixel 9 with its Start button, a Pixel 8 phone under the Phones heading with its Mirror button, and the New device button at the bottom right"></td>
     <td width="50%"><img src="docs/images/device-menu-light.png" alt="Device menu of a running emulator in light mode: Mirror screen is enabled at the top, the other items for a running device are greyed out, and Show in Finder is at the bottom"></td>
   </tr>
   <tr>
