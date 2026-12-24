@@ -29,8 +29,8 @@ Three features to look at first:
 
 <table>
   <tr>
-    <td width="62%"><img src="docs/images/newdevice-light.png" alt="New device form in light mode: the Phones, Tablets, Foldables and Desktop tabs, with Pixel 10 selected in the Phones list"></td>
-    <td width="38%"><img src="docs/images/pixel-frame.png" alt="Emulator screen of a Pixel 8 running Android, inside the Pixel 8 device frame, with the status bar clock visible"></td>
+    <td width="75%"><img src="docs/images/newdevice-light.png" alt="New device form in light mode: the Phones, Tablets, Foldables and Desktop tabs, with Pixel 10 selected in the Phones list"></td>
+    <td width="25%"><img src="docs/images/pixel-frame.png" alt="Emulator screen of a Pixel 8 running Android, inside the Pixel 8 device frame, with the status bar clock visible"></td>
   </tr>
   <tr>
     <td align="center"><b>New device.</b> Pixel phones, tablets and foldables, on the system image you choose</td>
@@ -40,11 +40,16 @@ Three features to look at first:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/disk-dark.png">
-  <img src="docs/images/disk-light.png" alt="Disk tab in light mode after Check projects: a line saying the projects name one package this SDK does not have, with an Install them button, an NDK marked not found in projects, the Caches and Gradle tile, and the Move selected to Trash button below the list">
+  <img src="docs/images/disk-light.png" alt="Disk tab after Check projects: a line saying the projects name one package this SDK does not have, with an Install them button, an NDK marked not found in projects, the Caches and Gradle tile, and the Move selected to Trash button below the list">
 </picture>
 
-**Project check.** After **Check projects**, the Disk tab lists the packages your projects name and the SDK lacks, and
-the ones no project names. See [Find what you can remove](#find-what-you-can-remove).
+**Project check.** After **Check projects**, the Disk tab offers to install the packages your projects name and the SDK
+lacks, and marks the platforms, build-tools and NDKs that no project names. See
+[Find what you can remove](#find-what-you-can-remove).
+
+<picture>
+  <img src="docs/images/menu-bar.png" alt="The top right of the macOS menu bar: the SDK Manager for Android icon is highlighted among the system icons, and its menu is open with the Demo Phone submenu showing Start, Cold boot and Start headless greyed out and Stop enabled">
+</picture>
 
 **Menu bar.** Start, cold boot, start headless (needs Android CLI 1.1) or stop a device from the menu bar icon,
 without opening the window. Closing the window keeps the app running in the menu bar; quit with ⌘Q or **Quit SDK Manager**.
@@ -81,7 +86,7 @@ All features:
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/devices-dark.png" alt="Devices tab in dark mode: a running emulator with its Stop button, a phone under the Phones heading, and the New device button at the bottom right"></td>
+    <td width="50%"><img src="docs/images/devices-dark.png" alt="Devices tab in dark mode: a running Pixel 10 emulator with its Stop button, a stopped Pixel 9 with its Start button, and the New device button at the bottom right"></td>
     <td width="50%"><img src="docs/images/device-menu-light.png" alt="Device menu of a running emulator in light mode: Mirror screen is enabled at the top, the other items for a running device are greyed out, and Show in Finder is at the bottom"></td>
   </tr>
   <tr>
@@ -113,7 +118,7 @@ is never listed.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/disk-dark.png">
-  <img src="docs/images/disk-light.png" alt="Disk tab in light mode after Check projects: an NDK marked not found in projects in the package list, with the Move selected to Trash and Remove selected packages buttons below it">
+  <img src="docs/images/disk-light.png" alt="Disk tab after Check projects: an NDK marked not found in projects in the package list, with the Move selected to Trash and Remove selected packages buttons below it">
 </picture>
 
 The scan reads only the folder you choose, runs when you press the button and stays on your Mac. A mark is a hint:
