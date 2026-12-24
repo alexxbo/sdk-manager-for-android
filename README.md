@@ -25,6 +25,37 @@
 
 ## Features
 
+Three features to look at first:
+
+<table>
+  <tr>
+    <td width="75%"><img src="docs/images/newdevice-light.png" alt="New device form in light mode: the Phones, Tablets, Foldables and Desktop tabs, with Pixel 10 selected in the Phones list"></td>
+    <td width="25%"><img src="docs/images/pixel-frame.png" alt="Emulator screen of a Pixel 8 running Android, inside the Pixel 8 device frame, with the status bar clock visible"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>New device.</b> Pixel phones, tablets and foldables, on the system image you choose</td>
+    <td align="center">The emulator in its Pixel frame</td>
+  </tr>
+</table>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/disk-dark.png">
+  <img src="docs/images/disk-light.png" alt="Disk tab after Check projects: a line saying the projects name one package this SDK does not have, with an Install them button, an NDK marked not found in projects, the Caches and Gradle tile, and the Move selected to Trash button below the list">
+</picture>
+
+**Project check.** After **Check projects**, the Disk tab offers to install the packages your projects name and the SDK
+lacks, and marks the platforms, build-tools and NDKs that no project names. See
+[Find what you can remove](#find-what-you-can-remove).
+
+<picture>
+  <img src="docs/images/menu-bar.png" alt="The top right of the macOS menu bar: the SDK Manager for Android icon is highlighted among the system icons, and its menu is open with the Demo Phone submenu showing Start, Cold boot and Start headless greyed out and Stop enabled">
+</picture>
+
+**Menu bar.** Start, cold boot, start headless (needs Android CLI 1.1) or stop a device from the menu bar icon,
+without opening the window. Closing the window keeps the app running in the menu bar; quit with ⌘Q or **Quit SDK Manager**.
+
+All features:
+
 - **SDK Platforms and SDK Tools.** Install, update and remove packages from the Stable, Beta or Canary channel,
   with platforms and system images grouped by API level.
 - **Devices.** Create a Pixel or generic phone, tablet or foldable on the system image you choose, or a desktop device
@@ -42,6 +73,7 @@
 - **Android CLI check.** The app tells you when the CLI that runs is out of date, and updates it on your click. This
   happens after `brew upgrade` too: Homebrew's `android` starts the copy in `~/.android/bin`, which stays as it was.
 - **Menu bar.** Start, cold boot, start headless (needs Android CLI 1.1) or stop a device without opening the window.
+  Closing the window keeps the app running; quit with ⌘Q or **Quit SDK Manager** in the menu.
   The icon gets a dot when the last loaded package list holds an update for something you have installed, or when a new
   version of the app is out.
 - **Disk cleanup.** See how much space packages, devices, `~/.android` caches and Gradle versions take, and
@@ -54,18 +86,18 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/devices-dark.png" alt="Devices tab in dark mode: four emulators, one running and three stopped, two of them with a Quick Boot snapshot"></td>
-    <td width="50%"><img src="docs/images/device-menu-light.png" alt="Device menu in light mode: Cold boot, Delete snapshot, Always cold boot, Wipe data, Delete, Show in Finder"></td>
+    <td width="50%"><img src="docs/images/devices-dark.png" alt="Devices tab in dark mode: a running Pixel 10 emulator with its Stop button, a stopped Pixel 9 with its Start button, a Pixel 8 phone under the Phones heading with its Mirror button, and the New device button at the bottom right"></td>
+    <td width="50%"><img src="docs/images/device-menu-light.png" alt="Device menu of a running emulator in light mode: Mirror screen is enabled at the top, the other items for a running device are greyed out, and Show in Finder is at the bottom"></td>
   </tr>
   <tr>
     <td align="center">Devices</td>
     <td align="center">Device actions</td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img width="50%" src="docs/images/confirm-changes-dark.png" alt="Confirm SDK changes dialog in dark mode: one package to remove and one to install, with Cancel and Apply"></td>
+    <td colspan="2" align="center"><img width="50%" src="docs/images/confirm-license-dark.png" alt="Confirm SDK changes dialog in dark mode for an install of Android SDK Platform 35: it says the android-sdk-license is not accepted yet, shows its text, and has Cancel and Accept and apply buttons"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center">Confirm before any change</td>
+    <td colspan="2" align="center">Confirm before any change; a license you have not accepted is shown in full</td>
   </tr>
 </table>
 
@@ -86,7 +118,7 @@ is never listed.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/disk-dark.png">
-  <img src="docs/images/disk-light.png" alt="Disk tab after Check projects: SDK packages and an NDK marked not found in projects, with the Remove selected packages button below the list">
+  <img src="docs/images/disk-light.png" alt="Disk tab after Check projects: an NDK marked not found in projects in the package list, with the Move selected to Trash and Remove selected packages buttons below it">
 </picture>
 
 The scan reads only the folder you choose, runs when you press the button and stays on your Mac. A mark is a hint:

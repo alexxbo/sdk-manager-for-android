@@ -21,7 +21,7 @@ without an IDE. It drives Google's Android CLI (`android`, Homebrew) with
 - `docs/images` — the README's icon and screenshots. They are taken with the app's `AM_SNAPSHOT_DIR` hook (`AM_SHOTS`
   picks the steps, `AM_APPEARANCE` the theme, `AM_DEFAULTS_SUITE` a scratch defaults domain) under a scratch `HOME` reached through a neutral path such as a
   `/Users/Shared/demo` link, because the app shows the SDK and AVD paths. They are saved as 256-colour PNGs with
-  rounded corners to keep the repository small.
+  rounded corners to keep the repository small. Two pictures are not hook output: `pixel-frame.png` is a scratch emulator's screen (from `adb exec-out screencap`) inside the Pixel 8 frame art of its skin folder, and `menu-bar.png` composes the macOS top bar with the menu pictures; the hook writes neither.
 - Device frames: `DeviceFrames.swift` downloads a missing frame into `<sdk>/skins` from Google's repository at the commit
   `DeviceTable.swift` names, checked against the table's SHA-256, never into a folder that exists.
   `Resources/DeviceFrames` holds its license notice, which `build-app.sh` copies into the app.
