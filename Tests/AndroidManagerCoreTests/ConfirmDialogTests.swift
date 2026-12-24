@@ -5,7 +5,8 @@ import XCTest
 
 /// Intent (two follow-ups on Return in the New device form): a Return held down since that form never accepts the
 /// licenses in the dialog that opens after it, and one held down since the confirmation never closes the result of the
-/// run; each takes a separate press.
+/// run; each takes a separate press. The keys come from the key step of AM_SHOTS, whose own intent is that Return in a
+/// text field presses the default button, as a person's press does.
 @MainActor
 final class ConfirmDialogTests: XCTestCase {
     private var window: NSWindow!
@@ -26,18 +27,20 @@ final class ConfirmDialogTests: XCTestCase {
             throw OperationFailure("stopped by the test")
         }
         m.begin(op)
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 640), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: OperationDialog(op: op).environmentObject(m))
-        window.makeKeyAndOrderFront(nil)
-        pump(0.3)
+        openWindow(OperationDialog(op: op).environmentObject(m))
         return m
     }
 
-    /// Goes through the event queue: only an event taken from it becomes NSApp.currentEvent, as a real key press does.
+    private func openWindow(_ dialog: some View) {
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 640), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: dialog)
+        window.makeKeyAndOrderFront(nil)
+        pump(0.3)
+    }
+
     private func pressReturn(repeated: Bool) {
-        NSApp.postEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: repeated, keyCode: 36)!, atStart: false)
+        SnapshotDriver.press(.return, repeated: repeated, in: window)
         pump(0.05)
     }
 
@@ -67,5 +70,22 @@ final class ConfirmDialogTests: XCTestCase {
         XCTAssertNotNil(m.operation, "key repeats closed the message")
         pressReturn(repeated: false)
         XCTAssertNil(m.operation, "a separate press has to close")
+    }
+
+    func testReturnInTheNameFieldOfTheCopyFormPressesCopy() throws {
+        var env = try makeScratchEnv()
+        // The form does nothing while the CLI is missing, and CI installs none. The copy does not run it.
+        env.androidBinary = "/usr/bin/true"
+        let device = try addAVD(env, name: "Pixel_10", files: [])
+        // Makes the copy fail, because a success counts toward the star request in the defaults.
+        try FileManager.default.removeItem(at: env.avdHome.appendingPathComponent("Pixel_10.avd"))
+        let m = AppModel(env: env)
+        m.copyDevice(device)
+        openWindow(DeviceFormDialog().environmentObject(m))
+        XCTAssertTrue(window.firstResponder is NSTextView, "the Name field has to have the focus")
+        pressReturn(repeated: false)
+        XCTAssertEqual(m.operation?.title, "Copy Pixel 10")
+        for _ in 0..<100 where !hasFailed(m) { pump(0.05) }
+        XCTAssertTrue(hasFailed(m), "the copy has to end inside the test")
     }
 }

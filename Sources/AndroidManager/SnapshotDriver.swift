@@ -93,11 +93,9 @@ enum SnapshotDriver {
                     try await Task.sleep(nanoseconds: 6_000_000_000); return "done"
                 })
             case "key":
-                // Posts the key through the real window's event path, so key equivalents and focus behave as for a person.
                 if let w = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }), let k = Key(rawValue: arg ?? "") {
                     w.makeKeyAndOrderFront(nil)
-                    NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                        windowNumber: w.windowNumber, context: nil, characters: k.characters, charactersIgnoringModifiers: k.characters, isARepeat: false, keyCode: k.code)!)
+                    press(k, in: w)
                     try? await Task.sleep(nanoseconds: 700_000_000)
                 }
             case "star": m.starCardVisible = true
@@ -120,10 +118,17 @@ enum SnapshotDriver {
         if ProcessInfo.processInfo.environment["AM_SNAPSHOT_QUIT"] != nil { NSApp.terminate(nil) }
     }
 
-    private enum Key: String {
+    enum Key: String {
         case `return`, escape, tab
         var characters: String { switch self { case .return: "\r"; case .escape: "\u{1b}"; case .tab: "\t" } }
         var code: UInt16 { switch self { case .return: 36; case .escape: 53; case .tab: 48 } }
+    }
+
+    /// Goes through the event queue, as a real key press does. After a direct NSApp.sendEvent, NSApp.currentEvent is not
+    /// this event, and Return in a text field selects the text and does not press the default button.
+    static func press(_ k: Key, repeated: Bool = false, in w: NSWindow) {
+        NSApp.postEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: w.windowNumber, context: nil, characters: k.characters, charactersIgnoringModifiers: k.characters, isARepeat: repeated, keyCode: k.code)!, atStart: false)
     }
 
     /// Prints the menu as built, then opens it just long enough to draw its own window into a PNG.
